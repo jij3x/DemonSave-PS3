@@ -55,6 +55,9 @@ RUN apt-get update \
 
 # ── AI-coding CLI tools ──────────────────────────────────────────────────
 # ripgrep (rg), jq, fd, tree — fast search / JSON parsing / file find / layout.
+# gh — GitHub CLI for PR/issue/release ops and account queries. Universe
+# build (2.45.x) lags upstream but is sufficient; revisit if newer gh
+# features are ever needed.
 # Missing from the devcontainers base; essential for an AI agent working in
 # the shell. Debian ships fd as `fdfind`, so symlink the standard name.
 RUN apt-get update \
@@ -63,6 +66,7 @@ RUN apt-get update \
       jq \
       fd-find \
       tree \
+      gh \
  && ln -s "$(which fdfind)" /usr/local/bin/fd \
  && rm -rf /var/lib/apt/lists/*
 
