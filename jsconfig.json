@@ -3,6 +3,7 @@
     "checkJs": true,
     "allowJs": true,
     "strict": true,
+    "noUncheckedIndexedAccess": true,
     "noEmit": true,
     "skipLibCheck": true,
     "lib": ["ESNext", "DOM"],

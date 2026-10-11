@@ -29,6 +29,17 @@ describe('fromHex', () => {
     expect(() => fromHex(bad(null))).toThrow(TypeError);
     expect(() => fromHex(bad(undefined))).toThrow(TypeError);
   });
+  test('throws on invalid ASCII hex characters', () => {
+    expect(() => fromHex('zz')).toThrow(TypeError);
+    expect(() => fromHex('0x')).toThrow(/invalid hex characters/i);
+  });
+  test('throws on non-ASCII characters instead of silently encoding a wrong byte', () => {
+    // Regression: char codes ≥ 128 read past the 128-entry lookup table as
+    // undefined, which slipped past the `< 0` invalid-char guard and
+    // silently wrote a wrong byte.
+    expect(() => fromHex('€9')).toThrow(TypeError);
+    expect(() => fromHex('€9')).toThrow(/invalid hex characters/i);
+  });
 });
 
 describe('toHex', () => {

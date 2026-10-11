@@ -129,6 +129,7 @@ export {
   writeU64BEHalves,
   asInt32,
   asInt16,
+  rByte,
   rInt16BE,
   rInt32BE,
   rUInt16BE,

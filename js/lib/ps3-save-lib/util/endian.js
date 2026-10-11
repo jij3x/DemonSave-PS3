@@ -161,9 +161,18 @@ export function readU64BEHalves(buf, off) {
       `readU64BEHalves out of bounds: offset ${off} + 8 > buffer length ${buf.length}`,
     );
   }
-  const hi = (buf[off] | (buf[off + 1] << 8) | (buf[off + 2] << 16) | (buf[off + 3] << 24)) >>> 0;
+  const hi =
+    (rByte(buf, off) |
+      (rByte(buf, off + 1) << 8) |
+      (rByte(buf, off + 2) << 16) |
+      (rByte(buf, off + 3) << 24)) >>>
+    0;
   const lo =
-    (buf[off + 4] | (buf[off + 5] << 8) | (buf[off + 6] << 16) | (buf[off + 7] << 24)) >>> 0;
+    (rByte(buf, off + 4) |
+      (rByte(buf, off + 5) << 8) |
+      (rByte(buf, off + 6) << 16) |
+      (rByte(buf, off + 7) << 24)) >>>
+    0;
   return { hi, lo };
 }
 
@@ -231,29 +240,57 @@ function assertBounds(bytes, off, size) {
   }
 }
 
+/**
+ * Read a single byte, throwing loudly on out-of-bounds access.
+ *
+ * All inline single-byte reads in this module and the DeS savefile
+ * reader/writer route through this helper so an out-of-bounds offset
+ * throws instead of coercing `undefined` to 0 inside bit-OR expressions
+ * (a silent-corruption failure mode).
+ *
+ * @param {Uint8Array} bytes
+ * @param {number} off
+ * @returns {number}
+ */
+export function rByte(bytes, off) {
+  const v = bytes[off];
+  if (v === undefined) {
+    throw new RangeError(`Read out of bounds: offset ${off} >= buffer length ${bytes.length}`);
+  }
+  return v;
+}
+
 /** @param {Uint8Array} bytes @param {number} off @returns {number} signed 16 */
 export function rInt16BE(bytes, off) {
   assertBounds(bytes, off, 2);
-  const u = (bytes[off] << 8) | bytes[off + 1];
+  const u = (rByte(bytes, off) << 8) | rByte(bytes, off + 1);
   return asInt16(u & 0xffff);
 }
 /** @param {Uint8Array} bytes @param {number} off @returns {number} signed 32 */
 export function rInt32BE(bytes, off) {
   assertBounds(bytes, off, 4);
   const u =
-    ((bytes[off] << 24) | (bytes[off + 1] << 16) | (bytes[off + 2] << 8) | bytes[off + 3]) >>> 0;
+    ((rByte(bytes, off) << 24) |
+      (rByte(bytes, off + 1) << 16) |
+      (rByte(bytes, off + 2) << 8) |
+      rByte(bytes, off + 3)) >>>
+    0;
   return asInt32(u);
 }
 /** @param {Uint8Array} bytes @param {number} off @returns {number} uint16 */
 export function rUInt16BE(bytes, off) {
   assertBounds(bytes, off, 2);
-  return ((bytes[off] << 8) | bytes[off + 1]) & 0xffff;
+  return ((rByte(bytes, off) << 8) | rByte(bytes, off + 1)) & 0xffff;
 }
 /** @param {Uint8Array} bytes @param {number} off @returns {number} uint32 */
 export function rUInt32BE(bytes, off) {
   assertBounds(bytes, off, 4);
   return (
-    ((bytes[off] << 24) | (bytes[off + 1] << 16) | (bytes[off + 2] << 8) | bytes[off + 3]) >>> 0
+    ((rByte(bytes, off) << 24) |
+      (rByte(bytes, off + 1) << 16) |
+      (rByte(bytes, off + 2) << 8) |
+      rByte(bytes, off + 3)) >>>
+    0
   );
 }
 /** @param {Uint8Array} bytes @param {number} off @returns {number} float32 */
@@ -284,7 +321,7 @@ export function rUniStr(bytes, loc, maxLen) {
   const parts = new Array(maxLen);
   let count = 0;
   for (let i = 0; i < maxLen; i++) {
-    const cc = bytes[loc + i * 2] | (bytes[loc + i * 2 + 1] << 8);
+    const cc = rByte(bytes, loc + i * 2) | (rByte(bytes, loc + i * 2 + 1) << 8);
     if (cc === 0) break;
     parts[count++] = String.fromCharCode(cc);
   }
@@ -340,5 +377,5 @@ export function wSingleBE(bytes, loc, val) {
  */
 export function oneByteAnd(bytes, loc, mask) {
   assertBounds(bytes, loc, 1);
-  return (bytes[loc] & mask) > 0;
+  return (rByte(bytes, loc) & mask) > 0;
 }

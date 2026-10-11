@@ -52,7 +52,9 @@ export function decodeAscii(data, start, maxLen) {
   let count = 0;
   for (let i = start; i < limit; i++) {
     const b = data[i];
-    if (b === 0) break;
+    // Falsy (0, or the impossible undefined) terminates the string; this
+    // also narrows b to number for the fromCharCode call below.
+    if (!b) break;
     parts[count++] = String.fromCharCode(b);
   }
   // Slice to actual length to avoid trailing undefined elements in join.

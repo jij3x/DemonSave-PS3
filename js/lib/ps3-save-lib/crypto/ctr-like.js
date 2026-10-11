@@ -88,6 +88,11 @@ export function ctrDecrypt(key, input, length) {
   const k = resizeKey16(key);
   const numBlocks = Math.floor(length / 16);
   if (numBlocks === 0) return new Uint8Array(0);
+  if (input.length < numBlocks * 16) {
+    throw new RangeError(
+      `ctrDecrypt: input (${input.length} bytes) shorter than aligned length (${numBlocks * 16} bytes)`,
+    );
+  }
 
   // Separate cipher objects for keystream-gen and data-decrypt
   // (noble v2 cipher objects are single-use per operation type)
@@ -105,7 +110,8 @@ export function ctrDecrypt(key, input, length) {
   // XOR decrypted blocks with keystream blocks
   const output = new Uint8Array(numBlocks * 16);
   for (let i = 0; i < numBlocks * 16; i++) {
-    output[i] = allDecrypted[i] ^ allKeystreams[i];
+    // Safe: both arrays are exactly numBlocks*16 bytes by construction.
+    output[i] = /** @type {number} */ (allDecrypted[i]) ^ /** @type {number} */ (allKeystreams[i]);
   }
   return output;
 }
@@ -126,6 +132,11 @@ export function ctrEncrypt(key, input, length) {
   const k = resizeKey16(key);
   const numBlocks = Math.floor(length / 16);
   if (numBlocks === 0) return new Uint8Array(0);
+  if (input.length < numBlocks * 16) {
+    throw new RangeError(
+      `ctrEncrypt: input (${input.length} bytes) shorter than aligned length (${numBlocks * 16} bytes)`,
+    );
+  }
 
   // Separate cipher objects for keystream-gen and data-encrypt
   // (noble v2 cipher objects are single-use per operation type)
@@ -139,7 +150,8 @@ export function ctrEncrypt(key, input, length) {
   // XOR plaintext with keystream
   const xored = new Uint8Array(numBlocks * 16);
   for (let i = 0; i < numBlocks * 16; i++) {
-    xored[i] = input[i] ^ allKeystreams[i];
+    // Safe: input length is guarded above; keystream is numBlocks*16 bytes.
+    xored[i] = input[i] ^ /** @type {number} */ (allKeystreams[i]);
   }
 
   // Batch encrypt all XOR'd blocks at once
