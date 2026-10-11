@@ -9,7 +9,7 @@
 
 export {};
 
-import { bad } from '../helpers.js';
+import { bad , defined} from '../helpers.js';
 
 const {
   populateCombos,
@@ -63,7 +63,7 @@ describe('controls', () => {
       const sel = /** @type {HTMLSelectElement} */ (document.getElementById('hairstyle'));
       const opts = sel.querySelectorAll('option');
       expect(opts.length).toBe(HAIRSTYLE_IDS.length);
-      expect(opts[0].value).toBe(String(HAIRSTYLE_IDS[0]));
+      expect(defined(opts, 0).value).toBe(String(HAIRSTYLE_IDS[0]));
     });
 
     test('populates startClass select with all class options', () => {
@@ -73,8 +73,8 @@ describe('controls', () => {
       const sel = /** @type {HTMLSelectElement} */ (document.getElementById('startClass'));
       const opts = sel.querySelectorAll('option');
       expect(opts.length).toBe(START_CLASSES.length);
-      expect(opts[0].value).toBe('0');
-      expect(opts[0].textContent).toBe(START_CLASSES[0]);
+      expect(defined(opts, 0).value).toBe('0');
+      expect(defined(opts, 0).textContent).toBe(START_CLASSES[0]);
     });
 
     test('populates warpLocation select with all warp names', () => {
@@ -85,8 +85,8 @@ describe('controls', () => {
       const opts = sel.querySelectorAll('option');
       expect(opts.length).toBe(WARPS.length);
       for (let i = 0; i < WARPS.length; i++) {
-        expect(opts[i].value).toBe(String(i));
-        expect(opts[i].textContent).toBe(WARPS[i].name);
+        expect(defined(opts, i).value).toBe(String(i));
+        expect(defined(opts, i).textContent).toBe(defined(WARPS, i).name);
       }
     });
 
@@ -312,7 +312,7 @@ describe('controls', () => {
   describe('getPathsForBaseWeapon', () => {
     test('returns array of path objects for a valid base weapon', () => {
       const bases = getBaseWeaponsForType(1);
-      const firstBase = bases[0];
+      const firstBase = defined(bases, 0);
       const paths = getPathsForBaseWeapon(firstBase.baseId);
       expect(paths.length).toBeGreaterThan(0);
       for (const p of paths) {

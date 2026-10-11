@@ -25,7 +25,7 @@ import {
   getStaticKey,
 } from '../../../js/lib/ps3-save-lib/index.js';
 import { decryptWithPortability } from '../../../js/lib/ps3-save-lib/crypto/aes.js';
-import { bad } from '../../helpers.js';
+import { bad , defined} from '../../helpers.js';
 
 const SECURE_ID = fromHex('0123456789ABCDEFFEDCBA9876543210');
 
@@ -56,7 +56,7 @@ function makeUserPfd() {
  * @param {number} [index]       byte index to mutate and verify
  */
 function assertByteIndependent(original, clone, index = 0) {
-  const before = original[index];
+  const before = defined(original, index);
   clone[index] = (before + 1) & 0xff; // always differs from `before`
   expect(original[index]).toBe(before);
 }
@@ -364,7 +364,7 @@ describe('isValidEntryHash', () => {
 
     // Update hashes to match the encrypted data
     const hashKey = generateHashKeyForSecureFileID(SECURE_ID);
-    pfd.entries[0].fileHashes[0] = hmacSha1(hashKey, enc, 0, enc.length);
+    defined(pfd.entries, 0).fileHashes[0] = hmacSha1(hashKey, enc, 0, enc.length);
 
     expect(isValidEntryHash(enc, 'USER.DAT', pfd)).toBe(true);
   });
@@ -376,11 +376,11 @@ describe('isValidEntryHash', () => {
 
     // Set up valid hashes
     const hashKey = generateHashKeyForSecureFileID(SECURE_ID);
-    pfd.entries[0].fileHashes[0] = hmacSha1(hashKey, enc, 0, enc.length);
+    defined(pfd.entries, 0).fileHashes[0] = hmacSha1(hashKey, enc, 0, enc.length);
 
     // Tamper with the data
     const tampered = enc.slice();
-    tampered[0] ^= 0x01;
+    tampered[0] = defined(tampered, 0) ^ 0x01;
 
     expect(isValidEntryHash(tampered, 'USER.DAT', pfd)).toBe(false);
   });
@@ -530,7 +530,7 @@ describe('rebuildParamPfd', () => {
 describe('getEntryKey', () => {
   test('derives 16-byte AES key from entry', () => {
     const pfd = makeUserPfd();
-    const key = getEntryKey(pfd.entries[0], pfd);
+    const key = getEntryKey(defined(pfd.entries, 0), pfd);
     expect(key.length).toBe(16);
     // Key should be non-trivial (not all zeros)
     expect(key.some((b) => b !== 0)).toBe(true);
@@ -538,8 +538,8 @@ describe('getEntryKey', () => {
 
   test('derives same key for same entry + PFD', () => {
     const pfd = makeUserPfd();
-    const k1 = getEntryKey(pfd.entries[0], pfd);
-    const k2 = getEntryKey(pfd.entries[0], pfd);
+    const k1 = getEntryKey(defined(pfd.entries, 0), pfd);
+    const k2 = getEntryKey(defined(pfd.entries, 0), pfd);
     expect(toHex(k1)).toBe(toHex(k2));
   });
 });
@@ -598,8 +598,8 @@ describe('PFD with reserved padding (numTotal > numUsed)', () => {
     expect(parsed.numTotal).toBe(3n);
     expect(parsed.numUsed).toBe(2n);
     expect(parsed.entries.length).toBe(2);
-    expect(parsed.entries[0].fileName).toBe('FILE0.DAT');
-    expect(parsed.entries[1].fileName).toBe('FILE1.DAT');
+    expect(defined(parsed.entries, 0).fileName).toBe('FILE0.DAT');
+    expect(defined(parsed.entries, 1).fileName).toBe('FILE1.DAT');
   });
 });
 
@@ -689,10 +689,10 @@ describe('decryptFile hash validation failure', () => {
 
     // Set up valid hashes for the encrypted data
     const hashKey = generateHashKeyForSecureFileID(SECURE_ID);
-    pfd.entries[0].fileHashes[0] = hmacSha1(hashKey, enc, 0, enc.length);
+    defined(pfd.entries, 0).fileHashes[0] = hmacSha1(hashKey, enc, 0, enc.length);
 
     // Now corrupt the entry hash so decryption validation fails
-    pfd.entries[0].fileHashes[0] = new Uint8Array(20).fill(0xff);
+    defined(pfd.entries, 0).fileHashes[0] = new Uint8Array(20).fill(0xff);
 
     expect(() => decryptFile(enc, 'USER.DAT', pfd)).toThrow('Encrypted data seems to be invalid');
   });
@@ -776,10 +776,10 @@ describe('cloneParamPfd', () => {
     assertByteIndependent(pfd.headerTableIv, clone.headerTableIv);
 
     // Entry Uint8Array fields are independent
-    assertByteIndependent(pfd.entries[0].key, clone.entries[0].key);
+    assertByteIndependent(defined(pfd.entries, 0).key, defined(clone.entries, 0).key);
 
     // sigTable is deep-copied
-    assertByteIndependent(pfd.sigTable[0], clone.sigTable[0]);
+    assertByteIndependent(defined(pfd.sigTable, 0), defined(clone.sigTable, 0));
   });
 
   test('handles null secureFileID', () => {
@@ -879,7 +879,7 @@ describe('decryptFile with force=true', () => {
     const enc = encryptFile(plain, 'USER.DAT', pfd, true);
 
     // Corrupt the entry hashes so normal decrypt would fail
-    pfd.entries[0].fileHashes[0] = new Uint8Array(20).fill(0xff);
+    defined(pfd.entries, 0).fileHashes[0] = new Uint8Array(20).fill(0xff);
 
     // With force=true, validation is skipped
     const decrypted = decryptFile(enc, 'USER.DAT', pfd, true);
@@ -891,7 +891,7 @@ describe('decryptFile with force=true', () => {
     const enc = encryptFile(new Uint8Array(32).fill(0x44), 'USER.DAT', pfd, true);
 
     // Set fileSize to be larger than the actual data
-    pfd.entries[0].fileSize = 999n;
+    Object.assign(defined(pfd.entries, 0), { fileSize: 999n });
 
     expect(() => decryptFile(enc, 'USER.DAT', pfd, true)).toThrow(
       /fileSize exceeds available data/,
@@ -901,6 +901,13 @@ describe('decryptFile with force=true', () => {
   test('throws on non-Uint8Array input', () => {
     const pfd = makeUserPfd();
     expect(() => decryptFile(bad('bad'), 'USER.DAT', pfd, true)).toThrow(TypeError);
+  });
+
+  test('serialization throws a clear error when an entry lacks its 4 file hashes', () => {
+    const pfd = makeUserPfd();
+    // Corrupt entry shape: drop hash slots (normally always 4).
+    defined(pfd.entries, 0).fileHashes = [defined(pfd.entries, 0).fileHashes[0]];
+    expect(() => getParamPfdCombinedData(pfd)).toThrow(/fewer than 4 file hashes/);
   });
 });
 
@@ -1101,7 +1108,7 @@ describe('getBucketChainHash: null and corrupt chains', () => {
   test('getBucketChainHash throws on hash chain cycle', () => {
     const pfd = makeUserPfd();
     // Create a cycle: entry 0's additionEntry points to itself
-    pfd.entries[0].additionEntry = 0n; // points to entry 0 = cycle
+    defined(pfd.entries, 0).additionEntry = 0n; // points to entry 0 = cycle
     const data = new Map();
     data.set('user.dat', new Uint8Array(32));
     expect(() => validateParamPfdDetailed(data, pfd)).toThrow(/cycle detected/);
@@ -1113,7 +1120,7 @@ describe('getBucketChainHash: null and corrupt chains', () => {
     // can be < numUsed but >= entries.length → entries[Number(currentIndex)]
     // returns undefined → "PFD hash chain corrupt" throw.
     pfd.numUsed = 10n; // entries.length is only 1
-    const bucket = Number(calculateHashTableEntryIndex(pfd.entries[0].fileName, pfd.numReserved));
+    const bucket = Number(calculateHashTableEntryIndex(defined(pfd.entries, 0).fileName, pfd.numReserved));
     pfd.hashEntries[bucket] = 5n; // 5 < numUsed(10) but >= entries.length(1)
     const data = new Map();
     data.set('user.dat', new Uint8Array(32));
@@ -1213,7 +1220,7 @@ describe('getEntryKey: null SecureFileID on non-SFO entry', () => {
     pfd.secureFileID = null;
     // getEntryKey calls getEntryHashKey(entry, 0, pfd) which hits the
     // default-case guard for non-SFO files.
-    expect(() => getEntryKey(pfd.entries[0], pfd)).toThrow('SecureFileID is not valid');
+    expect(() => getEntryKey(defined(pfd.entries, 0), pfd)).toThrow('SecureFileID is not valid');
   });
 });
 
@@ -1317,17 +1324,17 @@ describe('parseParamPfd copies all fields (no zero-copy views)', () => {
 
     const origIv = toHex(parsed.headerTableIv);
     const origHashKey = toHex(parsed.hashKey);
-    const origKey = toHex(parsed.entries[0].key);
-    const origFileHash0 = toHex(parsed.entries[0].fileHashes[0]);
-    const origSig0 = toHex(parsed.sigTable[0]);
+    const origKey = toHex(defined(parsed.entries, 0).key);
+    const origFileHash0 = toHex(defined(defined(parsed.entries, 0).fileHashes, 0));
+    const origSig0 = toHex(defined(parsed.sigTable, 0));
 
     data.fill(0xff);
 
     expect(toHex(parsed.headerTableIv)).toBe(origIv);
     expect(toHex(parsed.hashKey)).toBe(origHashKey);
-    expect(toHex(parsed.entries[0].key)).toBe(origKey);
-    expect(toHex(parsed.entries[0].fileHashes[0])).toBe(origFileHash0);
-    expect(toHex(parsed.sigTable[0])).toBe(origSig0);
+    expect(toHex(defined(parsed.entries, 0).key)).toBe(origKey);
+    expect(toHex(defined(defined(parsed.entries, 0).fileHashes, 0))).toBe(origFileHash0);
+    expect(toHex(defined(parsed.sigTable, 0))).toBe(origSig0);
   });
 });
 

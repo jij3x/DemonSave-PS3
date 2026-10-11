@@ -13,16 +13,11 @@ import {
   reloadSlotModels,
 } from '../../js/des-savefile/save-api.js';
 import { readSave } from '../../js/des-savefile/reader.js';
+import { defined } from '../helpers.js';
 import { writeSave } from '../../js/des-savefile/writer.js';
 import { wInt32BE } from '../../js/lib/ps3-save-lib/index.js';
 import * as O from '../../js/des-savefile/offsets.js';
-import {
-  makeBlankSave,
-  makeSfo,
-  makeSecondary,
-  makeUnencryptedSaveFiles,
-  makeMultiSlotFiles,
-} from './helpers.js';
+import { makeBlankSave, makeSfo, makeSecondary, makeUnencryptedSaveFiles, makeMultiSlotFiles } from './helpers.js';
 
 describe('resolveSaveFiles', () => {
   // Stale zeroed-out file from a deleted character must NOT be selected when
@@ -128,9 +123,9 @@ describe('openSave (unencrypted, single slot)', () => {
     expect(result.encrypted).toBe(false);
     expect(result.profileNumber).toBe(42);
     expect(result.slots).toHaveLength(1);
-    expect(result.slots[0].slot).toBe(1);
+    expect(defined(result.slots, 0).slot).toBe(1);
 
-    const model = result.slots[0].model;
+    const model = defined(result.slots, 0).model;
     expect(model.vit).toBe(50);
     expect(model.souls).toBe(99999);
 
@@ -146,8 +141,8 @@ describe('openSave (unencrypted, single slot)', () => {
     }
 
     // Session should contain the full model with binary internals
-    expect(result.slots[0].session.fullModel).toBeDefined();
-    expect(result.slots[0].session.primaryFile).toBeDefined();
+    expect(defined(result.slots, 0).session.fullModel).toBeDefined();
+    expect(defined(result.slots, 0).session.primaryFile).toBeDefined();
   });
 
   test('throws on missing PARAM.SFO', async () => {
@@ -160,6 +155,15 @@ describe('openSave (unencrypted, single slot)', () => {
     rawFiles.set('param.sfo', { name: 'PARAM.SFO', bytes: makeSfo() });
     rawFiles.set('04user.dat', { name: '04USER.DAT', bytes: makeSecondary() });
     await expect(openSave(rawFiles)).rejects.toThrow('No valid save slots');
+  });
+
+  test('throws on truncated PARAM.SFO (missing profile number offset)', async () => {
+    const rawFiles = makeUnencryptedSaveFiles(makeBlankSave());
+    // Valid SFO magic but shorter than the DeS profile-number offset
+    // (0x570): the profile read must fail loudly instead of returning
+    // undefined.
+    rawFiles.set('param.sfo', { name: 'PARAM.SFO', bytes: makeSfo().slice(0, 0x570) });
+    await expect(openSave(rawFiles)).rejects.toThrow(/PARAM.SFO too short/);
   });
 });
 
@@ -197,8 +201,8 @@ describe('openSave (multi-slot)', () => {
 
     const { slots } = await openSave(rawFiles);
     expect(slots).toHaveLength(1);
-    expect(slots[0].slot).toBe(4);
-    expect(slots[0].model.vit).toBe(99);
+    expect(defined(slots, 0).slot).toBe(4);
+    expect(defined(slots, 0).model.vit).toBe(99);
   });
 
   test('skips corrupt slot but loads others, and reports failure', async () => {
@@ -216,12 +220,12 @@ describe('openSave (multi-slot)', () => {
 
     // Slot 2 should be skipped, only slot 1 loaded
     expect(slots).toHaveLength(1);
-    expect(slots[0].slot).toBe(1);
+    expect(defined(slots, 0).slot).toBe(1);
 
     // Failed slot should be reported with reason
     expect(failedSlots).toHaveLength(1);
-    expect(failedSlots[0].slot).toBe(2);
-    expect(failedSlots[0].error).toMatch(/Unexpected zeroes/);
+    expect(defined(failedSlots, 0).slot).toBe(2);
+    expect(defined(failedSlots, 0).error).toMatch(/Unexpected zeroes/);
   });
 
   test('failed slot primaryFile is recorded for preservation', async () => {
@@ -240,7 +244,7 @@ describe('openSave (multi-slot)', () => {
     const { slots, failedSlots } = await openSave(rawFiles);
 
     // Failed slot should have primaryFile info
-    expect(failedSlots[0].primaryFile).toBeTruthy();
+    expect(defined(failedSlots, 0).primaryFile).toBeTruthy();
 
     // Write with failedSlots — failed slot should be preserved
     const { filesToWrite } = await writeSaveData(slots, failedSlots, 0, '');
@@ -261,8 +265,8 @@ describe('writeSaveData (unencrypted, single slot)', () => {
     const { slots, profileNumber, accountId } = await openSave(rawFiles);
 
     // Modify slot 1
-    slots[0].model.vit = 99;
-    slots[0].model.souls = 500000;
+    defined(slots, 0).model.vit = 99;
+    defined(slots, 0).model.souls = 500000;
 
     // Write
     const { filesToWrite, encrypted } = await writeSaveData(slots, [], profileNumber, accountId);
@@ -591,7 +595,7 @@ describe('save-api: decryptAndMergeSlots cached bytes branch', () => {
     const { slots, profileNumber, accountId } = await openSave(rawFiles);
 
     // Modify and write — should use cached bytes for unencrypted saves
-    slots[0].model.vit = 99;
+    defined(slots, 0).model.vit = 99;
     const { filesToWrite } = await writeSaveData(slots, [], profileNumber, accountId);
     expect(filesToWrite.has('USER.DAT')).toBe(true);
     const result = readSave(filesToWrite.get('USER.DAT') ?? new Uint8Array(0));
@@ -614,9 +618,9 @@ describe('reloadSlotModels', () => {
     const { slots, profileNumber, accountId } = await openSave(rawFiles);
 
     // Modify several editable values
-    slots[0].model.vit = 99;
-    slots[0].model.name = 'Hero';
-    slots[0].model.souls = 77777;
+    defined(slots, 0).model.vit = 99;
+    defined(slots, 0).model.name = 'Hero';
+    defined(slots, 0).model.souls = 77777;
 
     // Write — this merges the model and updates session.fullModel
     await writeSaveData(slots, [], profileNumber, accountId);
@@ -625,12 +629,12 @@ describe('reloadSlotModels', () => {
     reloadSlotModels(slots);
 
     // After reload: edited values are preserved and display is freshly produced
-    expect(slots[0].model.vit).toBe(99);
-    expect(slots[0].model.name).toBe('Hero');
-    expect(slots[0].model.souls).toBe(77777);
-    expect(slots[0].display).toBeDefined();
-    expect(slots[0].display?.equipmentPointers).toBeDefined();
-    expect(slots[0].display?.invIdxByRef).toBeDefined();
+    expect(defined(slots, 0).model.vit).toBe(99);
+    expect(defined(slots, 0).model.name).toBe('Hero');
+    expect(defined(slots, 0).model.souls).toBe(77777);
+    expect(defined(slots, 0).display).toBeDefined();
+    expect(defined(slots, 0).display?.equipmentPointers).toBeDefined();
+    expect(defined(slots, 0).display?.invIdxByRef).toBeDefined();
   });
 
   test('reloadSlotModels with onProgress callback', async () => {
@@ -671,7 +675,7 @@ describe('repeated saves without reload (new items)', () => {
     const { slots, profileNumber, accountId } = await openSave(rawFiles);
 
     // Add a new weapon to the model (as the UI "Add" button would)
-    slots[0].model.weapons.push({
+    defined(slots, 0).model.weapons.push({
       _ref: '',
       itemId: 0x10000001,
       count: 1,
@@ -690,8 +694,8 @@ describe('repeated saves without reload (new items)', () => {
     reloadSlotModels(slots);
 
     // The reloaded model should have a valid _ref for the formerly-new item
-    expect(slots[0].model.weapons).toHaveLength(1);
-    expect(slots[0].model.weapons[0]._ref).toMatch(/^inv:\d+$/);
+    expect(defined(slots, 0).model.weapons).toHaveLength(1);
+    expect(defined(defined(slots, 0).model.weapons, 0)._ref).toMatch(/^inv:\d+$/);
 
     // Save #2 — without reloading from disk
     const result2 = await writeSaveData(slots, [], profileNumber, accountId);
@@ -792,7 +796,7 @@ describe('decryptAndMergeSlots: no secondary file during write', () => {
     // Remove the secondary file from the session's shared rawFiles map.
     // The slot primary is still served from the cached decryptedBytes, so
     // the merge proceeds without the secondary.
-    slots[0].session.rawFiles.delete('04user.dat');
+    defined(slots, 0).session.rawFiles.delete('04user.dat');
 
     const { filesToWrite } = await writeSaveData(slots, [], profileNumber, accountId);
 
@@ -819,7 +823,7 @@ describe('decryptAndMergeSlots: primary absent from rawFiles (origName fallback)
 
     // Remove the primary file from the session's shared rawFiles map.
     // The merge still works because it uses the cached decryptedBytes.
-    slots[0].session.rawFiles.delete('user.dat');
+    defined(slots, 0).session.rawFiles.delete('user.dat');
 
     const { filesToWrite } = await writeSaveData(slots, [], profileNumber, accountId);
 

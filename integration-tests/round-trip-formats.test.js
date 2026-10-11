@@ -24,6 +24,7 @@ import {
 } from '../test-fixtures/save-factory.js';
 import { createTmpSandbox } from './tmp-sandbox.js';
 import { assertModelsMatch } from '../test-fixtures/model-diff.js';
+import { defined } from '../tests/helpers.js';
 
 describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
   /** @type {ReturnType<typeof createTmpSandbox>[]} */
@@ -88,9 +89,9 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
 
     const { slots, profileNumber, accountId } = await openSave(onDisk);
 
-    slots[0].model.vit = 75;
-    slots[0].model.souls = 50000;
-    slots[0].model.name = 'Written';
+    defined(slots, 0).model.vit = 75;
+    defined(slots, 0).model.souls = 50000;
+    defined(slots, 0).model.name = 'Written';
 
     const { filesToWrite, encrypted } = await writeSaveData(slots, [], profileNumber, accountId);
     expect(encrypted).toBe(false);
@@ -104,7 +105,7 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
       souls: 50000,
       name: 'Written',
     };
-    assertModelsMatch(readSlots[0].model, expected);
+    assertModelsMatch(defined(readSlots, 0).model, expected);
   });
 
   // -------------------------------------------------------------------
@@ -117,10 +118,10 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
     const onDisk = writeToDisk(sb, rawFiles);
 
     const { slots, profileNumber, accountId } = await openSave(onDisk);
-    expect(slots[0].session.encrypted).toBe(false);
+    expect(defined(slots, 0).session.encrypted).toBe(false);
 
-    slots[0].model.vit = 88;
-    slots[0].model.name = 'Encrypted';
+    defined(slots, 0).model.vit = 88;
+    defined(slots, 0).model.name = 'Encrypted';
 
     const { filesToWrite, encrypted } = await exportEncryptedSave(
       slots,
@@ -140,7 +141,7 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
       vit: 88,
       name: 'Encrypted',
     };
-    assertModelsMatch(readSlots[0].model, expected);
+    assertModelsMatch(defined(readSlots, 0).model, expected);
   });
 
   // -------------------------------------------------------------------
@@ -155,8 +156,8 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
     const { slots, profileNumber, accountId, encrypted } = await openSave(onDisk);
     expect(encrypted).toBe(true);
 
-    slots[0].model.vit = 65;
-    slots[0].model.souls = 30000;
+    defined(slots, 0).model.vit = 65;
+    defined(slots, 0).model.souls = 30000;
 
     const {
       filesToWrite,
@@ -176,7 +177,7 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
       vit: 65,
       souls: 30000,
     };
-    assertModelsMatch(readSlots[0].model, expected);
+    assertModelsMatch(defined(readSlots, 0).model, expected);
   });
 
   // -------------------------------------------------------------------
@@ -190,8 +191,8 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
 
     const { slots, profileNumber, accountId } = await openSave(onDisk);
 
-    slots[0].model.vit = 91;
-    slots[0].model.name = 'ReEnc';
+    defined(slots, 0).model.vit = 91;
+    defined(slots, 0).model.name = 'ReEnc';
 
     const { filesToWrite, encrypted } = await exportEncryptedSave(
       slots,
@@ -209,7 +210,7 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
       vit: 91,
       name: 'ReEnc',
     };
-    assertModelsMatch(readSlots[0].model, expected);
+    assertModelsMatch(defined(readSlots, 0).model, expected);
   });
 
   // -------------------------------------------------------------------
@@ -239,7 +240,7 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
     }
 
     const { slots } = await openSave(reopenedFiles);
-    assertModelsMatch(slots[0].model, getExpectedModel(1));
+    assertModelsMatch(defined(slots, 0).model, getExpectedModel(1));
   });
 
   test('encrypted → zip → unzip → open (fields preserved)', async () => {
@@ -266,7 +267,7 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
 
     const { slots, encrypted } = await openSave(reopenedFiles);
     expect(encrypted).toBe(true);
-    assertModelsMatch(slots[0].model, getExpectedModel(1));
+    assertModelsMatch(defined(slots, 0).model, getExpectedModel(1));
   });
 
   // -------------------------------------------------------------------
@@ -281,7 +282,7 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
     writeToDisk(sb1, rawFiles1);
     const { slots: s1, profileNumber: p1, accountId: a1 } = await openSave(sb1.readFiles());
 
-    s1[0].model.vit = 70;
+    defined(s1, 0).model.vit = 70;
 
     const { filesToWrite: encOut } = await exportEncryptedSave(s1, [], p1, a1);
     writeToDisk(sb2, toRawFilesFormat(encOut));
@@ -293,9 +294,9 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
       encrypted: e2,
     } = await openSave(sb2.readFiles());
     expect(e2).toBe(true);
-    expect(s2[0].model.vit).toBe(70);
+    expect(defined(s2, 0).model.vit).toBe(70);
 
-    s2[0].model.vit = 80;
+    defined(s2, 0).model.vit = 80;
 
     const {
       filesToWrite: decOut,
@@ -310,8 +311,8 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
     const reopened = writeOutputToDisk(sb3, decOut, decDel);
     const { slots: s3 } = await openSave(reopened);
 
-    expect(s3[0].model.vit).toBe(80);
-    expect(s3[0].model.souls).toBe(getExpectedModel(1).souls);
+    expect(defined(s3, 0).model.vit).toBe(80);
+    expect(defined(s3, 0).model.souls).toBe(getExpectedModel(1).souls);
   });
 
   // -------------------------------------------------------------------
@@ -332,7 +333,7 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
     } = await openSave(sb1.readFiles());
     expect(e1).toBe(true);
 
-    s1[0].model.vit = 55;
+    defined(s1, 0).model.vit = 55;
 
     const { filesToWrite: decOut, filesToDelete: decDel } = await writeSaveData(s1, [], p1, a1);
     // Write decrypted output (delete PFD from the target sandbox)
@@ -351,9 +352,9 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
       encrypted: e2,
     } = await openSave(sb2.readFiles());
     expect(e2).toBe(false);
-    expect(s2[0].model.vit).toBe(55);
+    expect(defined(s2, 0).model.vit).toBe(55);
 
-    s2[0].model.vit = 65;
+    defined(s2, 0).model.vit = 65;
 
     const { filesToWrite: encOut, encrypted: encEnc } = await exportEncryptedSave(s2, [], p2, a2);
     expect(encEnc).toBe(true);
@@ -363,7 +364,7 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
     const { slots: s3, encrypted: e3 } = await openSave(reopened);
 
     expect(e3).toBe(true);
-    expect(s3[0].model.vit).toBe(65);
+    expect(defined(s3, 0).model.vit).toBe(65);
   });
 
   // -------------------------------------------------------------------
@@ -376,9 +377,9 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
     writeToDisk(sb, rawFiles);
 
     const { slots, profileNumber, accountId } = await openSave(sb.readFiles());
-    expect(slots[0].session.encrypted).toBe(true);
+    expect(defined(slots, 0).session.encrypted).toBe(true);
 
-    slots[0].model.vit = 60;
+    defined(slots, 0).model.vit = 60;
 
     const { filesToWrite: decFiles } = await writeSaveData(
       slots,
@@ -390,9 +391,9 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
     );
     await updateSessionAfterWrite(slots, decFiles, false);
 
-    expect(slots[0].session.encrypted).toBe(false);
+    expect(defined(slots, 0).session.encrypted).toBe(false);
 
-    slots[0].model.vit = 70;
+    defined(slots, 0).model.vit = 70;
     const { filesToWrite: decFiles2 } = await writeSaveData(
       slots,
       [],
@@ -412,9 +413,9 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
     writeToDisk(sb, rawFiles);
 
     const { slots, profileNumber, accountId } = await openSave(sb.readFiles());
-    expect(slots[0].session.encrypted).toBe(false);
+    expect(defined(slots, 0).session.encrypted).toBe(false);
 
-    slots[0].model.vit = 44;
+    defined(slots, 0).model.vit = 44;
 
     const { filesToWrite: encFiles } = await exportEncryptedSave(
       slots,
@@ -426,10 +427,10 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
     );
     await updateSessionAfterWrite(slots, encFiles, true);
 
-    expect(slots[0].session.encrypted).toBe(true);
-    expect(slots[0].session.manager.pfd).not.toBeNull();
+    expect(defined(slots, 0).session.encrypted).toBe(true);
+    expect(defined(slots, 0).session.manager.pfd).not.toBeNull();
 
-    slots[0].model.vit = 54;
+    defined(slots, 0).model.vit = 54;
     const { filesToWrite: encFiles2 } = await exportEncryptedSave(
       slots,
       [],
@@ -442,7 +443,7 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
     const sb2 = newSandbox('inplace-de-verify');
     const reopened = writeOutputToDisk(sb2, encFiles2);
     const { slots: readSlots } = await openSave(reopened);
-    expect(readSlots[0].model.vit).toBe(54);
+    expect(defined(readSlots, 0).model.vit).toBe(54);
   });
 
   // -------------------------------------------------------------------
@@ -478,8 +479,8 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
 
     const { slots, profileNumber, accountId } = await openSave(sb.readFiles());
 
-    slots[0].model.vit = 33;
-    slots[0].model.name = 'ZipExport';
+    defined(slots, 0).model.vit = 33;
+    defined(slots, 0).model.name = 'ZipExport';
 
     const { filesToWrite } = await exportEncryptedSave(slots, [], profileNumber, accountId);
 
@@ -507,7 +508,7 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
       vit: 33,
       name: 'ZipExport',
     };
-    assertModelsMatch(readSlots[0].model, expected);
+    assertModelsMatch(defined(readSlots, 0).model, expected);
   });
 
   // -------------------------------------------------------------------
@@ -560,7 +561,7 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
     const reopened = writeOutputToDisk(sb2, filesToWrite);
 
     const { slots: readSlots } = await openSave(reopened);
-    assertModelsMatch(readSlots[0].model, getExpectedModel(1));
+    assertModelsMatch(defined(readSlots, 0).model, getExpectedModel(1));
   });
 
   // -------------------------------------------------------------------
@@ -662,7 +663,7 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
     const { slots } = await openSave(sb.readFiles());
 
     // Change both SFO fields AND a slot field
-    slots[0].model.vit = 90;
+    defined(slots, 0).model.vit = 90;
     const newProfileNumber = 99;
     const newAccountId = '11223344556677889900aabbccddeeff';
 
@@ -680,6 +681,6 @@ describe('round-trip: format combinations (encrypted/decrypted/zip)', () => {
     const { slots: readSlots, profileNumber: readPn, accountId: readAi } = await openSave(reopened);
     expect(readPn).toBe(99);
     expect(readAi).toBe(newAccountId);
-    expect(readSlots[0].model.vit).toBe(90);
+    expect(defined(readSlots, 0).model.vit).toBe(90);
   });
 });

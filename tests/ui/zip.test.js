@@ -8,6 +8,7 @@
 
 import { buildZipAsync } from '../../js/ui/io.js';
 import { unzipSync } from 'fflate';
+import { defined } from '../helpers.js';
 
 describe('ZIP export (buildZipAsync)', () => {
   test('round-trips a single file with correct content', async () => {
@@ -19,7 +20,7 @@ describe('ZIP export (buildZipAsync)', () => {
 
     const extracted = unzipSync(zipBytes);
     expect(Object.keys(extracted)).toEqual(['USER.DAT']);
-    expect(Array.from(extracted['USER.DAT'])).toEqual([0x00, 0x01, 0x02, 0x03, 0x04, 0x05]);
+    expect(Array.from((extracted['USER.DAT'] ?? new Uint8Array()))).toEqual([0x00, 0x01, 0x02, 0x03, 0x04, 0x05]);
   });
 
   test('round-trips multiple files', async () => {
@@ -37,8 +38,8 @@ describe('ZIP export (buildZipAsync)', () => {
     const extracted = unzipSync(zipBytes);
 
     expect(Object.keys(extracted).sort()).toEqual(['PARAM.SFO', 'USER.DAT']);
-    expect(Array.from(extracted['PARAM.SFO'])).toEqual(Array.from(fileA));
-    expect(Array.from(extracted['USER.DAT'])).toEqual(Array.from(fileB));
+    expect(Array.from((extracted['PARAM.SFO'] ?? new Uint8Array()))).toEqual(Array.from(fileA));
+    expect(Array.from((extracted['USER.DAT'] ?? new Uint8Array()))).toEqual(Array.from(fileB));
   });
 
   test('produces a valid ZIP signature', async () => {
@@ -62,8 +63,8 @@ describe('ZIP export (buildZipAsync)', () => {
 
     // Verify content integrity
     const extracted = unzipSync(zipBytes);
-    expect(extracted['big.bin'].length).toBe(4096);
-    expect(extracted['big.bin'].every((b) => b === 0x41)).toBe(true);
+    expect((extracted['big.bin'] ?? new Uint8Array()).length).toBe(4096);
+    expect((extracted['big.bin'] ?? new Uint8Array()).every((b) => b === 0x41)).toBe(true);
 
     // With DEFLATE level 6, 4 KB of identical bytes should compress to
     // well under 200 bytes (store-only would be ~4096 + 30 header).

@@ -20,6 +20,7 @@ import {
   getWeaponTypeData,
   getUpgradeRefForItemId,
 } from '../../js/ui/core/controls.js';
+import { defined } from '../helpers.js';
 
 // itemId 10001 == base weapon 1 (Dagger), path 1 (Basic), level +1.
 const WEAPON_ID = 10001;
@@ -28,7 +29,7 @@ const RING_ID = 100;
 const GOOD_ID = 6;
 // A type-2 (Shield) item — used to exercise the "base id outside the type
 // list" branch when rendered in a type-1 decomposed row.
-const SHIELD_ID = getWeaponTypeData(2).ids[0];
+const SHIELD_ID = defined(getWeaponTypeData(2).ids, 0);
 
 /**
  * Build a deposit table with the given category and dataset attributes.
@@ -154,10 +155,8 @@ describe('deposit-table', () => {
 
     test('unknown item id renders an Unknown option', () => {
       const tr = makeDepositRow('armor', { itemId: 0x10ffff, count: 1 });
-      expect(
-        /** @type {HTMLSelectElement} */ (tr.querySelector('.dep-name')).selectedOptions[0]
-          .textContent,
-      ).toMatch(/Unknown \(0x/);
+      const sel = /** @type {HTMLSelectElement} */ (tr.querySelector('.dep-name'));
+      expect(defined(sel.selectedOptions, 0).textContent).toMatch(/Unknown \(0x/);
     });
 
     test('item id 0 renders no option and no tooltip', () => {
@@ -220,7 +219,7 @@ describe('deposit-table', () => {
       const tr = makeDepositWeaponRow(1, { itemId: SHIELD_ID, count: 1, durability: 50 });
       const baseSel = /** @type {HTMLSelectElement} */ (tr.querySelector('.dep-base-weapon'));
       const expectedBase = /** @type {number} */ (getUpgradeRefForItemId(SHIELD_ID)?.[0]);
-      const selected = baseSel.selectedOptions[0];
+      const selected = defined(baseSel.selectedOptions, 0);
       expect(selected).toBeTruthy();
       expect(selected.value).toBe(String(expectedBase));
       // The extra option's text comes from the item's own db name.
@@ -282,8 +281,8 @@ describe('deposit-table', () => {
       ).appendChild(makeDepositWeaponRow(1, { itemId: WEAPON_ID, count: 1, durability: 60 }));
       const weapons = collectDeposit().filter((r) => r.category === 'weapons');
       expect(weapons).toHaveLength(1);
-      expect(weapons[0].itemId).toBe(WEAPON_ID);
-      expect(weapons[0].durability).toBe(60);
+      expect(defined(weapons, 0).itemId).toBe(WEAPON_ID);
+      expect(defined(weapons, 0).durability).toBe(60);
     });
 
     test('falls back to DEFAULT_DEPOSIT_FLAGS when the flags dataset is invalid JSON', () => {

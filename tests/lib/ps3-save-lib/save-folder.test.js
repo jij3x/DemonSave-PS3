@@ -21,7 +21,7 @@ import {
   fromHex,
   toHex,
 } from '../../../js/lib/ps3-save-lib/index.js';
-import { bad } from '../../helpers.js';
+import { bad , defined} from '../../helpers.js';
 
 /**
  * Build a synthetic PFD with PARAM.SFO + USER.DAT entries,
@@ -84,15 +84,15 @@ function buildEncryptedSave() {
   // Encrypt SFO and set hash
   const sfoEncrypted = encryptFile(sfoData, 'PARAM.SFO', pfd, true);
   const hashKey = generateHashKeyForSecureFileID(pfd.secureFileID);
-  pfd.entries[0].fileHashes[0] = hmacSha1(hashKey, sfoEncrypted, 0, sfoEncrypted.length);
-  pfd.entries[0].fileSize = BigInt(sfoData.length);
+  defined(pfd.entries, 0).fileHashes[0] = hmacSha1(hashKey, sfoEncrypted, 0, sfoEncrypted.length);
+  Object.assign(defined(pfd.entries, 0), { fileSize: BigInt(sfoData.length) });
 
   // USER.DAT plaintext (32 bytes)
   const userData = new Uint8Array(32);
   for (let i = 0; i < 32; i++) userData[i] = (i * 7 + 3) & 0xff;
   const userEncrypted = encryptFile(userData, 'USER.DAT', pfd, true);
-  pfd.entries[1].fileHashes[0] = hmacSha1(hashKey, userEncrypted, 0, userEncrypted.length);
-  pfd.entries[1].fileSize = BigInt(userData.length);
+  defined(pfd.entries, 1).fileHashes[0] = hmacSha1(hashKey, userEncrypted, 0, userEncrypted.length);
+  Object.assign(defined(pfd.entries, 1), { fileSize: BigInt(userData.length) });
 
   // Fix top/bottom hashes
   const fileMap = new Map([

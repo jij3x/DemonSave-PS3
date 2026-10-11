@@ -136,7 +136,8 @@ counts.savefolder = await replayAsync('savefolder', oracle.assertSaveFolderApiSt
 // it into a folder before running the export/write-back pipeline. The inPlace
 // bit (byte0 & 0x40) is forwarded to exercise in-place write/export branches.
 counts.saveapi = await replayAsync('saveapi', async (bytes) => {
-  const inPlace = bytes.length >= 1 && (bytes[0] & 0x40) !== 0;
+  // Safe: guarded by the length check.
+  const inPlace = bytes.length >= 1 && ((bytes[0] ?? 0) & 0x40) !== 0;
   await oracle.assertEncExportStable(oracle.decodeFolderBlueprint(bytes), inPlace);
 });
 console.log('REPLAYED', JSON.stringify(counts));

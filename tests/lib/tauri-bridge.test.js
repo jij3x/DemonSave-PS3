@@ -19,6 +19,7 @@ import {
   tauriPickSavePath,
   tauriWriteBytesToPath,
 } from '../../js/lib/tauri-bridge.js';
+import { defined } from '../helpers.js';
 
 // ── Helpers for mocking the Tauri global ──
 
@@ -155,12 +156,12 @@ describe('tauriOpenDirectory', () => {
     if (!result) throw new Error('tauriOpenDirectory returned null');
 
     // pick_directory called first with no args
-    expect(calls[0].command).toBe('pick_directory');
-    expect(calls[0].args).toBeUndefined();
+    expect(defined(calls, 0).command).toBe('pick_directory');
+    expect(defined(calls, 0).args).toBeUndefined();
 
     // read_dir_files called with the returned dirPath
-    expect(calls[1].command).toBe('read_dir_files');
-    expect(calls[1].args).toEqual({ dirPath: '/path/to/save' });
+    expect(defined(calls, 1).command).toBe('read_dir_files');
+    expect(defined(calls, 1).args).toEqual({ dirPath: '/path/to/save' });
 
     // Result shape
     expect(result.dirPath).toBe('/path/to/save');
@@ -207,10 +208,10 @@ describe('tauriWriteFiles', () => {
 
     expect(calls).toHaveLength(2);
     expect(calls.every((c) => c.command === 'write_file')).toBe(true);
-    expect(calls[0].args?.dirPath).toBe('/output/dir');
-    expect(calls[0].args?.fileName).toBe('file1.dat');
-    expect(calls[0].args?.dataB64).toBe(bytesToBase64(new Uint8Array([1, 2, 3])));
-    expect(calls[1].args?.fileName).toBe('file2.dat');
+    expect(defined(calls, 0).args?.dirPath).toBe('/output/dir');
+    expect(defined(calls, 0).args?.fileName).toBe('file1.dat');
+    expect(defined(calls, 0).args?.dataB64).toBe(bytesToBase64(new Uint8Array([1, 2, 3])));
+    expect(defined(calls, 1).args?.fileName).toBe('file2.dat');
   });
 
   test('writes files in parallel', async () => {
@@ -265,7 +266,7 @@ describe('tauriDeleteFiles', () => {
     expect(calls.every((c) => c.command === 'delete_file')).toBe(true);
     const fileNames = calls.map((c) => c.args?.fileName).sort();
     expect(fileNames).toEqual(['old.dat', 'stale.pfd']);
-    expect(calls[0].args?.dirPath).toBe('/dir');
+    expect(defined(calls, 0).args?.dirPath).toBe('/dir');
   });
 
   test('accepts any iterable (e.g. array)', async () => {
@@ -338,9 +339,9 @@ describe('tauriWriteBytesToPath', () => {
     await tauriWriteBytesToPath('/output/save.zip', data);
 
     expect(calls).toHaveLength(1);
-    expect(calls[0].command).toBe('write_bytes_to_path');
-    expect(calls[0].args?.path).toBe('/output/save.zip');
-    expect(calls[0].args?.dataB64).toBe(bytesToBase64(data));
+    expect(defined(calls, 0).command).toBe('write_bytes_to_path');
+    expect(defined(calls, 0).args?.path).toBe('/output/save.zip');
+    expect(defined(calls, 0).args?.dataB64).toBe(bytesToBase64(data));
   });
 });
 

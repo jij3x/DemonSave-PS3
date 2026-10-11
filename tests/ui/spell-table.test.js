@@ -6,6 +6,7 @@
 
 import { renderSpellTable, makeSpellRow, collectSpells } from '../../js/ui/tables/spell-table.js';
 import { getSpellData, SPELL_STATUS_NAMES } from '../../js/ui/core/controls.js';
+import { defined } from '../helpers.js';
 
 function setupSpellTable() {
   document.body.innerHTML = '<div id="spellsTableBody"><table><tbody></tbody></table></div>';
@@ -22,8 +23,8 @@ describe('spell-table', () => {
 
   beforeAll(() => {
     const { ids, names } = getSpellData();
-    knownSpellId = ids[0];
-    knownSpellName = names[0];
+    knownSpellId = defined(ids, 0);
+    knownSpellName = defined(names, 0);
     const idSet = new Set(ids);
     let u = 0x10ffff;
     while (idSet.has(u)) u++;
@@ -76,11 +77,11 @@ describe('spell-table', () => {
 
       const sel = /** @type {HTMLSelectElement} */ (tr.querySelector('.spell-name'));
       expect(sel.value).toBe(String(knownSpellId));
-      expect(sel.selectedOptions[0].textContent).toBe(knownSpellName);
+      expect(defined(sel.selectedOptions, 0).textContent).toBe(knownSpellName);
 
       const statusSel = /** @type {HTMLSelectElement} */ (tr.querySelector('.spell-status'));
       expect(statusSel.options.length).toBe(SPELL_STATUS_NAMES.length);
-      expect(statusSel.selectedOptions[0].value).toBe('2');
+      expect(defined(statusSel.selectedOptions, 0).value).toBe('2');
 
       expect(/** @type {HTMLInputElement} */ (tr.querySelector('.inv-spell-misc1')).value).toBe(
         '7',
@@ -102,8 +103,10 @@ describe('spell-table', () => {
 
     test('unknown spell id renders an Unknown option', () => {
       const tr = makeSpellRow({ itemId: unknownSpellId, status: 0 });
-      const opt = /** @type {HTMLSelectElement} */ (tr.querySelector('.spell-name'))
-        .selectedOptions[0];
+      const opt = defined(
+        /** @type {HTMLSelectElement} */ (tr.querySelector('.spell-name')).selectedOptions,
+        0,
+      );
       expect(opt.textContent).toMatch(/Unknown \(0x/);
       expect(opt.value).toBe(String(unknownSpellId));
     });
@@ -126,10 +129,8 @@ describe('spell-table', () => {
 
     test('non-numeric status defaults to 0', () => {
       const tr = makeSpellRow({ itemId: knownSpellId, status: 'oops' });
-      expect(
-        /** @type {HTMLSelectElement} */ (tr.querySelector('.spell-status')).selectedOptions[0]
-          .value,
-      ).toBe('0');
+      const sel = /** @type {HTMLSelectElement} */ (tr.querySelector('.spell-status'));
+      expect(defined(sel.selectedOptions, 0).value).toBe('0');
     });
 
     test('undefined misc1/misc2 default to 0', () => {
@@ -176,7 +177,7 @@ describe('spell-table', () => {
       tr.dataset.misc2 = '11';
       tbody.appendChild(tr);
 
-      const [spell] = collectSpells();
+      const spell = defined(collectSpells(), 0);
       expect(spell.itemId).toBe(knownSpellId);
       expect(spell.status).toBe(0);
       expect(spell.misc1).toBe(0);

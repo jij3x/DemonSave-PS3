@@ -16,6 +16,7 @@
  */
 
 import { jest } from '@jest/globals';
+import { defined } from '../helpers.js';
 
 /**
  * Typed getElementById — returns any to avoid HTMLElement|null narrowing
@@ -66,7 +67,7 @@ function makeNames(prefix) {
   return Array.from({ length: MOCK_SIZE }, (_, i) => `${prefix} ${i}`);
 }
 
-/** @type {Record<string, { ids: number[], names: string[] }>} */
+/** @type {{ weapons: { ids: number[], names: string[] }, armor: { ids: number[], names: string[] }, rings: { ids: number[], names: string[] }, goods: { ids: number[], names: string[] }, spells: { ids: number[], names: string[] }, hairstyles: { ids: number[], names: string[] } }} */
 const MOCK = {
   weapons: { ids: makeIds(0x10000000), names: makeNames('Weapon') },
   armor: { ids: makeIds(0x20000000), names: makeNames('Armor') },
@@ -148,7 +149,7 @@ const MOCK_REF_INDEX = {};
     const level = itemIdx % 4; // levels 0-3
     MOCK_REF_INDEX[`${baseId}:${pathId}:${level}`] = {
       category: 'weapons',
-      id: '0x' + (MOCK.weapons.ids[itemIdx] >>> 0).toString(16).toUpperCase(),
+      id: '0x' + (defined(MOCK.weapons.ids, itemIdx) >>> 0).toString(16).toUpperCase(),
     };
   }
 }
@@ -162,10 +163,12 @@ jest.unstable_mockModule('../../js/des-db/index.js', () => ({
   __esModule: true,
   getCategories: () =>
     Object.freeze(['weapons', 'armor', 'rings', 'goods', 'spells', 'hairstyles']),
-  getItemIdsByCategory: (/** @type {string} */ cat) => MOCK[cat]?.ids ?? [],
-  getItemNamesByCategory: (/** @type {string} */ cat) => MOCK[cat]?.names ?? [],
+  getItemIdsByCategory: (/** @type {string} */ cat) =>
+    MOCK[/** @type {keyof typeof MOCK} */ (cat)]?.ids ?? [],
+  getItemNamesByCategory: (/** @type {string} */ cat) =>
+    MOCK[/** @type {keyof typeof MOCK} */ (cat)]?.names ?? [],
   getItem: (/** @type {string} */ cat, /** @type {number|string} */ id) => {
-    const m = MOCK[cat];
+    const m = MOCK[/** @type {keyof typeof MOCK} */ (cat)];
     if (!m) throw new Error(`Unknown category: ${cat}`);
     const idx = m.ids.indexOf(typeof id === 'string' ? parseInt(id, 16) >>> 0 : id >>> 0);
     if (idx < 0) throw new Error(`Item not found: ${cat}/${id}`);
@@ -205,12 +208,12 @@ jest.unstable_mockModule('../../js/des-db/index.js', () => ({
       else type = [12, 3];
     }
     /** @type {{ name: string, type: Array<number|null>, upgrade_ref?: Array<number|null> }} */
-    const result = { name: m.names[idx], type };
+    const result = { name: defined(m.names, idx), type };
     if (upgrade_ref) result.upgrade_ref = upgrade_ref;
     return result;
   },
   hasItem: (/** @type {string} */ cat, /** @type {number|string} */ id) => {
-    const m = MOCK[cat];
+    const m = MOCK[/** @type {keyof typeof MOCK} */ (cat)];
     if (!m) return false;
     const idx = m.ids.indexOf(typeof id === 'string' ? parseInt(id, 16) >>> 0 : id >>> 0);
     return idx >= 0;
@@ -414,7 +417,7 @@ function buildDOM() {
   // NPC state selects (single-select dropdowns)
   for (const npcId of ['sageFreke', 'thomas', 'boldwin']) {
     const npcSel = sel(npcId);
-    const states =
+    const states = /** @type {[string, string][]} */ (
       npcId === 'sageFreke'
         ? [
             ['friendly', 'Friendly'],
@@ -425,7 +428,8 @@ function buildDOM() {
             ['friendly', 'Friendly'],
             ['hostile', 'Hostile'],
             ['dead', 'Dead'],
-          ];
+          ]
+    );
     for (const [val, text] of states) {
       const opt = document.createElement('option');
       opt.value = val;
@@ -820,7 +824,7 @@ describe('UI events', () => {
         const recs = /** @type {Record<string, Array<Record<string, unknown>>>} */ (
           /** @type {unknown} */ (collected)
         )[cat];
-        for (const rec of recs) {
+        for (const rec of recs ?? []) {
           expect(rec).not.toHaveProperty('_slot');
           expect(rec).not.toHaveProperty('idx1');
           expect(rec).not.toHaveProperty('idx2');
@@ -944,8 +948,8 @@ describe('UI events', () => {
       populateForm(model, undefined, undefined);
 
       const rows = qsa('table.inv-table[data-category="goods"][data-goods-type="9"] tbody tr');
-      const r1 = rows[0];
-      const r2 = rows[1];
+      const r1 = defined(rows, 0);
+      const r2 = defined(rows, 1);
 
       const r1Sel = r1.querySelector('.inv-name');
       focusLazySelect(r1Sel);

@@ -12,6 +12,7 @@
  *   4. Secondary file writer
  */
 import { readSave } from '../../js/des-savefile/reader.js';
+import { defined } from '../helpers.js';
 import {
   writeSave,
   writeSaveInPlace,
@@ -45,10 +46,10 @@ describe('reader: inventory parsing', () => {
   // All four inventory categories follow the same parse pattern — only the
   // type byte, item ID, and count differ.  One test.each covers them all.
   test.each([
-    { type: 0x00000000, cat: 'weapons', id: WEAPON_IDS[2], count: 1 },
-    { type: 0x10000000, cat: 'armor', id: ARMOR_IDS[0], count: 1 },
-    { type: 0x20000000, cat: 'rings', id: RING_IDS[1], count: 1 },
-    { type: 0x40000000, cat: 'goods', id: ITEM_IDS[2], count: 50 },
+    { type: 0x00000000, cat: 'weapons', id: defined(WEAPON_IDS, 2), count: 1 },
+    { type: 0x10000000, cat: 'armor', id: defined(ARMOR_IDS, 0), count: 1 },
+    { type: 0x20000000, cat: 'rings', id: defined(RING_IDS, 1), count: 1 },
+    { type: 0x40000000, cat: 'goods', id: defined(ITEM_IDS, 2), count: 50 },
   ])('reads $cat inventory item', ({ type, cat, id, count }) => {
     let buf = makeBlankSave();
     wUInt32BE(buf, O.INV_COUNT, 1);
@@ -56,8 +57,8 @@ describe('reader: inventory parsing', () => {
     const m = readSave(buf);
     const category = /** @type {'weapons'|'armor'|'rings'|'goods'} */ (cat);
     expect(m[category]).toHaveLength(1);
-    expect(m[category][0].itemId).toBe(id);
-    expect(m[category][0].count).toBe(count);
+    expect(defined(m[category], 0).itemId).toBe(id);
+    expect(defined(m[category], 0).count).toBe(count);
   });
 
   test('throws on unknown inventory type', () => {
@@ -71,7 +72,7 @@ describe('reader: inventory parsing', () => {
     let buf = makeBlankSave();
     wUInt32BE(buf, O.INV_COUNT, 1);
     // idx1 = INV_SLOTS (0x800) — one past the max valid index
-    writeInvRecord(buf, 0, 0x00000000, WEAPON_IDS[2], 1, O.INV_SLOTS, 0, 0, 0x01000000);
+    writeInvRecord(buf, 0, 0x00000000, defined(WEAPON_IDS, 2), 1, O.INV_SLOTS, 0, 0, 0x01000000);
     expect(() => readSave(buf)).toThrow('Unexpected data');
   });
 });
@@ -83,23 +84,23 @@ describe('reader: spell parsing', () => {
 
     // Spell 0
     wUInt32BE(buf, O.SPELL_BASE + 0 * O.SPELL_STRIDE + O.SPELL_STATUS_OFFSET, 3); // Memorized
-    wUInt32BE(buf, O.SPELL_BASE + 0 * O.SPELL_STRIDE + O.SPELL_ID_OFFSET, SPELL_IDS[6]); // Soul Arrow
+    wUInt32BE(buf, O.SPELL_BASE + 0 * O.SPELL_STRIDE + O.SPELL_ID_OFFSET, defined(SPELL_IDS, 6)); // Soul Arrow
     wUInt32BE(buf, O.SPELL_BASE + 0 * O.SPELL_STRIDE + O.SPELL_MISC1_OFFSET, 0);
     wUInt32BE(buf, O.SPELL_BASE + 0 * O.SPELL_STRIDE + O.SPELL_MISC2_OFFSET, 0);
 
     // Spell 1
     wUInt32BE(buf, O.SPELL_BASE + 1 * O.SPELL_STRIDE + O.SPELL_STATUS_OFFSET, 2); // Known
-    wUInt32BE(buf, O.SPELL_BASE + 1 * O.SPELL_STRIDE + O.SPELL_ID_OFFSET, SPELL_IDS[7]); // Flame Toss
+    wUInt32BE(buf, O.SPELL_BASE + 1 * O.SPELL_STRIDE + O.SPELL_ID_OFFSET, defined(SPELL_IDS, 7)); // Flame Toss
     wUInt32BE(buf, O.SPELL_BASE + 1 * O.SPELL_STRIDE + O.SPELL_MISC1_OFFSET, 1);
     wUInt32BE(buf, O.SPELL_BASE + 1 * O.SPELL_STRIDE + O.SPELL_MISC2_OFFSET, 2);
 
     const m = readSave(buf);
     expect(m.spells).toHaveLength(2);
-    expect(m.spells[0].itemId).toBe(SPELL_IDS[6]);
-    expect(m.spells[0].status).toBe(3);
-    expect(m.spells[1].itemId).toBe(SPELL_IDS[7]);
-    expect(m.spells[1].status).toBe(2);
-    expect(m.spells[1].misc1).toBe(1);
+    expect(defined(m.spells, 0).itemId).toBe(SPELL_IDS[6]);
+    expect(defined(m.spells, 0).status).toBe(3);
+    expect(defined(m.spells, 1).itemId).toBe(SPELL_IDS[7]);
+    expect(defined(m.spells, 1).status).toBe(2);
+    expect(defined(m.spells, 1).misc1).toBe(1);
   });
 });
 
@@ -124,7 +125,7 @@ describe('reader: deposit parsing', () => {
 
     const m = readSave(buf);
     expect(m.deposit).toHaveLength(1);
-    expect(m.deposit[0].category).toBe('weapons');
+    expect(defined(m.deposit, 0).category).toBe('weapons');
   });
 
   test('skips empty (0xFF) deposit holes before reaching DEPOSIT_COUNT', () => {
@@ -142,8 +143,8 @@ describe('reader: deposit parsing', () => {
 
     const m = readSave(buf);
     expect(m.deposit).toHaveLength(1);
-    expect(m.deposit[0].category).toBe('weapons');
-    expect(m.deposit[0].itemId).toBe(0x2710);
+    expect(defined(m.deposit, 0).category).toBe('weapons');
+    expect(defined(m.deposit, 0).itemId).toBe(0x2710);
   });
 });
 
@@ -323,7 +324,7 @@ describe('reader/writer idempotency', () => {
     const m = readSave(buf);
     m.archSealed = setTo;
     buf = writeSave(buf, m);
-    expect((buf[O.ARCH_SEALED] & 0x40) === 0).toBe(expectBitAbsent);
+    expect((defined(buf, O.ARCH_SEALED) & 0x40) === 0).toBe(expectBitAbsent);
 
     const m2 = readSave(buf);
     expect(m2.archSealed).toBe(setTo);
@@ -367,7 +368,7 @@ describe('reader/writer idempotency', () => {
     m.deposit = [
       {
         category: 'weapons',
-        itemId: WEAPON_IDS[2],
+        itemId: defined(WEAPON_IDS, 2),
         count: 1,
         durability: 300,
         unknown1: 0,
@@ -376,7 +377,7 @@ describe('reader/writer idempotency', () => {
       },
       {
         category: 'rings',
-        itemId: RING_IDS[1],
+        itemId: defined(RING_IDS, 1),
         count: 1,
         durability: 0,
         unknown1: 0,
@@ -387,11 +388,11 @@ describe('reader/writer idempotency', () => {
     buf = writeSave(buf, m);
     const m2 = readSave(buf);
     expect(m2.deposit.length).toBe(2);
-    expect(m2.deposit[0].category).toBe('weapons');
-    expect(m2.deposit[0].itemId).toBe(WEAPON_IDS[2]);
-    expect(m2.deposit[0].count).toBe(1);
-    expect(m2.deposit[1].category).toBe('rings');
-    expect(m2.deposit[1].itemId).toBe(RING_IDS[1]);
+    expect(defined(m2.deposit, 0).category).toBe('weapons');
+    expect(defined(m2.deposit, 0).itemId).toBe(WEAPON_IDS[2]);
+    expect(defined(m2.deposit, 0).count).toBe(1);
+    expect(defined(m2.deposit, 1).category).toBe('rings');
+    expect(defined(m2.deposit, 1).itemId).toBe(RING_IDS[1]);
   });
 
   test('inventory count is written to both offsets', () => {
@@ -414,16 +415,16 @@ describe('writer: inventory in-place update', () => {
   test('writes inventory item back at correct slot', () => {
     let buf = makeBlankSave();
     wUInt32BE(buf, O.INV_COUNT, 1);
-    writeInvRecord(buf, 1, 0x00000000, WEAPON_IDS[2], 1, 0, 0, 0, 0x01000000);
+    writeInvRecord(buf, 1, 0x00000000, defined(WEAPON_IDS, 2), 1, 0, 0, 0, 0x01000000);
 
     const m = readSave(buf);
-    m.weapons[0].itemId = WEAPON_IDS[5];
-    m.weapons[0].count = 10;
+    Object.assign(defined(m.weapons, 0), { itemId: WEAPON_IDS[5] });
+    Object.assign(defined(m.weapons, 0), { count: 10 });
     buf = writeSave(buf, m);
 
     const m2 = readSave(buf);
-    expect(m2.weapons[0].itemId).toBe(WEAPON_IDS[5]);
-    expect(m2.weapons[0].count).toBe(10);
+    expect(defined(m2.weapons, 0).itemId).toBe(WEAPON_IDS[5]);
+    expect(defined(m2.weapons, 0).count).toBe(10);
   });
 
   test('skips inventory items without _slot (writes as new item)', () => {
@@ -431,7 +432,7 @@ describe('writer: inventory in-place update', () => {
     const m = readSave(buf);
     // Provide all fields a merged model would have (mergeModel fills defaults)
     m.weapons.push({
-      itemId: WEAPON_IDS[2],
+      itemId: defined(WEAPON_IDS, 2),
       count: 1,
       _slot: /** @type {any} */ (undefined),
       idx1: 999,
@@ -450,14 +451,14 @@ describe('writer: spell round-trip', () => {
     let buf = makeBlankSave();
     const m = readSave(buf);
     m.spells = [
-      { itemId: SPELL_IDS[6], status: 3, misc1: 0, misc2: 0 }, // Memorized
-      { itemId: SPELL_IDS[7], status: 2, misc1: 0, misc2: 0 }, // Known
+      { itemId: defined(SPELL_IDS, 6), status: 3, misc1: 0, misc2: 0 }, // Memorized
+      { itemId: defined(SPELL_IDS, 7), status: 2, misc1: 0, misc2: 0 }, // Known
     ];
     buf = writeSave(buf, m);
     const m2 = readSave(buf);
     expect(m2.spells).toHaveLength(2);
-    expect(m2.spells[0].status).toBe(3);
-    expect(m2.spells[1].status).toBe(2);
+    expect(defined(m2.spells, 0).status).toBe(3);
+    expect(defined(m2.spells, 1).status).toBe(2);
   });
 
   test('throws on non-numeric spell status string', () => {
@@ -490,7 +491,7 @@ describe('writer: deposit edge cases', () => {
     m.deposit = [
       {
         category: 'weapons',
-        itemId: WEAPON_IDS[2],
+        itemId: defined(WEAPON_IDS, 2),
         count: 1,
         durability: 300,
         unknown1: 0,
@@ -500,8 +501,8 @@ describe('writer: deposit edge cases', () => {
     ];
     buf = writeSave(buf, m);
     const m2 = readSave(buf);
-    expect(m2.deposit[0].category).toBe('weapons');
-    expect(m2.deposit[0].itemId).toBe(WEAPON_IDS[2]);
+    expect(defined(m2.deposit, 0).category).toBe('weapons');
+    expect(defined(m2.deposit, 0).itemId).toBe(WEAPON_IDS[2]);
   });
 
   test('throws when deposit armor has no durability and flags is empty', () => {
@@ -510,7 +511,7 @@ describe('writer: deposit edge cases', () => {
     m.deposit = [
       {
         category: 'armor',
-        itemId: ARMOR_IDS[0],
+        itemId: defined(ARMOR_IDS, 0),
         count: 1,
         durability: undefined, // no value
         unknown1: 0,
@@ -527,7 +528,7 @@ describe('writer: deposit edge cases', () => {
     m.deposit = [
       {
         category: 'armor',
-        itemId: ARMOR_IDS[0],
+        itemId: defined(ARMOR_IDS, 0),
         count: 1,
         durability: 0, // explicit 0 — must NOT fall back to default
         unknown1: 0,
@@ -537,7 +538,7 @@ describe('writer: deposit edge cases', () => {
     ];
     buf = writeSave(buf, m);
     const m2 = readSave(buf);
-    expect(m2.deposit[0].durability).toBe(0); // user's explicit 0
+    expect(defined(m2.deposit, 0).durability).toBe(0); // user's explicit 0
   });
 
   test('throws on unknown deposit category', () => {
@@ -587,7 +588,7 @@ describe('writer: deposit edge cases', () => {
     m.deposit = [
       {
         category: 'rings',
-        itemId: RING_IDS[1],
+        itemId: defined(RING_IDS, 1),
         count: 1024,
         unknown1: 0,
         sortOrder: 0,
@@ -604,7 +605,7 @@ describe('writer: deposit edge cases', () => {
     m.deposit = [
       {
         category: 'weapons',
-        itemId: WEAPON_IDS[2],
+        itemId: defined(WEAPON_IDS, 2),
         count: 1,
         unknown1: 0,
         sortOrder: 0,
@@ -615,7 +616,7 @@ describe('writer: deposit edge cases', () => {
     buf = writeSave(buf, m);
     const m2 = readSave(buf);
     // Durability from flags should be 300
-    expect(m2.deposit[0].durability).toBe(0x012c);
+    expect(defined(m2.deposit, 0).durability).toBe(0x012c);
   });
 
   test('deposit weapon throws when durability is null and flags empty', () => {
@@ -624,7 +625,7 @@ describe('writer: deposit edge cases', () => {
     m.deposit = [
       {
         category: 'weapons',
-        itemId: WEAPON_IDS[2],
+        itemId: defined(WEAPON_IDS, 2),
         count: 1,
         unknown1: 0,
         sortOrder: 0,
@@ -641,7 +642,7 @@ describe('writer: deposit edge cases', () => {
     m.deposit = [
       {
         category: 'goods',
-        itemId: ITEM_IDS[2],
+        itemId: defined(ITEM_IDS, 2),
         count: 99,
         unknown1: 0,
         sortOrder: 0,
@@ -651,7 +652,7 @@ describe('writer: deposit edge cases', () => {
     buf = writeSave(buf, m);
     const m2 = readSave(buf);
     expect(m2.deposit).toHaveLength(1);
-    expect(m2.deposit[0].count).toBe(99);
+    expect(defined(m2.deposit, 0).count).toBe(99);
   });
 
   test('deposit preserves non-zero flag byte from flags[0]', () => {
@@ -660,7 +661,7 @@ describe('writer: deposit edge cases', () => {
     m.deposit = [
       {
         category: 'rings',
-        itemId: RING_IDS[1],
+        itemId: defined(RING_IDS, 1),
         count: 1,
         unknown1: 0,
         sortOrder: 0,
@@ -679,7 +680,7 @@ describe('writer: deposit edge cases', () => {
     m.deposit = [
       {
         category: 'weapons',
-        itemId: WEAPON_IDS[2],
+        itemId: defined(WEAPON_IDS, 2),
         count: 1,
         durability: 300,
         unknown1: /** @type {any} */ (null),
@@ -689,7 +690,7 @@ describe('writer: deposit edge cases', () => {
     ];
     buf = writeSave(buf, m);
     const m2 = readSave(buf);
-    expect(m2.deposit[0].unknown1).toBe(0);
+    expect(defined(m2.deposit, 0).unknown1).toBe(0);
   });
 
   test('deposit without flags array defaults pad bytes to 0x00', () => {
@@ -698,7 +699,7 @@ describe('writer: deposit edge cases', () => {
     m.deposit = [
       {
         category: 'weapons',
-        itemId: WEAPON_IDS[2],
+        itemId: defined(WEAPON_IDS, 2),
         count: 1,
         durability: 300,
         unknown1: 0,
@@ -708,12 +709,12 @@ describe('writer: deposit edge cases', () => {
     ];
     buf = writeSave(buf, m);
     const m2 = readSave(buf);
-    expect(m2.deposit[0].category).toBe('weapons');
+    expect(defined(m2.deposit, 0).category).toBe('weapons');
     // The pad bytes should be 0x00 (fallback)
-    expect(m2.deposit[0].flags[1]).toBe(0);
-    expect(m2.deposit[0].flags[2]).toBe(0);
-    expect(m2.deposit[0].flags[3]).toBe(0);
-    expect(m2.deposit[0].flags[4]).toBe(0);
+    expect(defined(defined(m2.deposit, 0).flags, 1)).toBe(0);
+    expect(defined(defined(m2.deposit, 0).flags, 2)).toBe(0);
+    expect(defined(defined(m2.deposit, 0).flags, 3)).toBe(0);
+    expect(defined(defined(m2.deposit, 0).flags, 4)).toBe(0);
   });
 });
 
@@ -753,7 +754,7 @@ describe('writer: misc fields', () => {
     // (New items always get a writer-assigned valid idx1, so they can't
     // trigger this path.)
     m.weapons.push({
-      itemId: WEAPON_IDS[2],
+      itemId: defined(WEAPON_IDS, 2),
       count: 1,
       _slot: 0,
       idx1: 0xffff,
@@ -838,7 +839,7 @@ describe('writer: range validation', () => {
     let buf = makeBlankSave();
     const m = readSave(buf);
     m.weapons.push({
-      itemId: WEAPON_IDS[2],
+      itemId: defined(WEAPON_IDS, 2),
       count: 1,
       _slot: /** @type {any} */ (undefined),
       idx1: 0,
@@ -897,11 +898,11 @@ describe('writer: equipped slots', () => {
   test('writes all equipped item IDs to their offsets', () => {
     let buf = makeBlankSave();
     const m = readSave(buf);
-    m.leftHand1 = WEAPON_IDS[1];
-    m.rightHand1 = WEAPON_IDS[2];
-    m.helmet = ARMOR_IDS[3];
-    m.ring1 = RING_IDS[4];
-    m.quickSlot1 = ITEM_IDS[5];
+    m.leftHand1 = defined(WEAPON_IDS, 1);
+    m.rightHand1 = defined(WEAPON_IDS, 2);
+    m.helmet = defined(ARMOR_IDS, 3);
+    m.ring1 = defined(RING_IDS, 4);
+    m.quickSlot1 = defined(ITEM_IDS, 5);
     m.hairstyle = 0x1234;
 
     buf = writeSave(buf, m);
@@ -919,11 +920,11 @@ describe('writer: equipped slots', () => {
     wUInt32BE(buf, O.INV_COUNT, 1);
     // Inventory item at slot 0 (the first slot the reader parses on a blank
     // buffer, whose zeroed type bytes read as type=0=weapon) with idx1=42.
-    writeInvRecord(buf, 0, 0x00000000, WEAPON_IDS[1], 1, 42, 0x1016, 0, 0x01000000);
+    writeInvRecord(buf, 0, 0x00000000, defined(WEAPON_IDS, 1), 1, 42, 0x1016, 0, 0x01000000);
 
     const m = readSave(buf);
-    expect(m.weapons[0].idx1).toBe(42); // sanity: reader parsed our item
-    m.leftHand1 = WEAPON_IDS[1]; // equip the owned weapon
+    expect(defined(m.weapons, 0).idx1).toBe(42); // sanity: reader parsed our item
+    m.leftHand1 = defined(WEAPON_IDS, 1); // equip the owned weapon
 
     buf = writeSave(buf, m);
 
@@ -971,14 +972,14 @@ describe('writer: equipped slots', () => {
     // (first-wins fallback) picks idx1=5.
     let buf = makeBlankSave();
     wUInt32BE(buf, O.INV_COUNT, 3);
-    writeInvRecord(buf, 0, 0x00000000, WEAPON_IDS[2], 1, 50, 0x0ffc, 0, 0x01000000); // Falchion
-    writeInvRecord(buf, 1, 0x00000000, WEAPON_IDS[1], 1, 5, 0x1005, 0, 0x01000000); // Kilij
-    writeInvRecord(buf, 2, 0x00000000, WEAPON_IDS[1], 1, 37, 0x1005, 0, 0x01000000); // Kilij
-    wUInt32BE(buf, O.RH1, WEAPON_IDS[2]);
+    writeInvRecord(buf, 0, 0x00000000, defined(WEAPON_IDS, 2), 1, 50, 0x0ffc, 0, 0x01000000); // Falchion
+    writeInvRecord(buf, 1, 0x00000000, defined(WEAPON_IDS, 1), 1, 5, 0x1005, 0, 0x01000000); // Kilij
+    writeInvRecord(buf, 2, 0x00000000, defined(WEAPON_IDS, 1), 1, 37, 0x1005, 0, 0x01000000); // Kilij
+    wUInt32BE(buf, O.RH1, defined(WEAPON_IDS, 2));
     wUInt32BE(buf, O.RH1_PTR, 50);
 
     const m = readSave(buf);
-    m.rightHand1 = WEAPON_IDS[1]; // swap to Kilij
+    m.rightHand1 = defined(WEAPON_IDS, 1); // swap to Kilij
 
     buf = writeSave(buf, m);
 
@@ -993,16 +994,16 @@ describe('writer: equipped slots', () => {
     // A no-op re-save (RH1 still = Kilij) must NOT rebind to idx1=5.
     let buf = makeBlankSave();
     wUInt32BE(buf, O.INV_COUNT, 3);
-    writeInvRecord(buf, 0, 0x00000000, WEAPON_IDS[1], 1, 5, 0x1005, 0, 0x01000000);
-    writeInvRecord(buf, 1, 0x00000000, WEAPON_IDS[1], 1, 37, 0x1005, 0, 0x01000000);
-    writeInvRecord(buf, 2, 0x00000000, WEAPON_IDS[1], 1, 99, 0x1005, 0, 0x01000000);
+    writeInvRecord(buf, 0, 0x00000000, defined(WEAPON_IDS, 1), 1, 5, 0x1005, 0, 0x01000000);
+    writeInvRecord(buf, 1, 0x00000000, defined(WEAPON_IDS, 1), 1, 37, 0x1005, 0, 0x01000000);
+    writeInvRecord(buf, 2, 0x00000000, defined(WEAPON_IDS, 1), 1, 99, 0x1005, 0, 0x01000000);
     // Pre-set the game's binding: RH1=Kilij, RH1_PTR=37
-    wUInt32BE(buf, O.RH1, WEAPON_IDS[1]);
+    wUInt32BE(buf, O.RH1, defined(WEAPON_IDS, 1));
     wUInt32BE(buf, O.RH1_PTR, 37);
 
     const m = readSave(buf);
     // No change to RH1 — the model value matches what's on disk.
-    m.rightHand1 = WEAPON_IDS[1];
+    m.rightHand1 = defined(WEAPON_IDS, 1);
 
     buf = writeSave(buf, m);
 
@@ -1018,9 +1019,9 @@ describe('writer: equipped slots', () => {
     // to the first Kilij in inventory if a duplicate existed.
     let buf = makeBlankSave();
     wUInt32BE(buf, O.INV_COUNT, 2);
-    writeInvRecord(buf, 0, 0x00000000, WEAPON_IDS[1], 1, 5, 0x1005, 0, 0x01000000); // Kilij
-    writeInvRecord(buf, 1, 0x00000000, WEAPON_IDS[1], 1, 37, 0x1005, 0, 0x01000000); // Kilij
-    wUInt32BE(buf, O.RH1, WEAPON_IDS[1]);
+    writeInvRecord(buf, 0, 0x00000000, defined(WEAPON_IDS, 1), 1, 5, 0x1005, 0, 0x01000000); // Kilij
+    writeInvRecord(buf, 1, 0x00000000, defined(WEAPON_IDS, 1), 1, 37, 0x1005, 0, 0x01000000); // Kilij
+    wUInt32BE(buf, O.RH1, defined(WEAPON_IDS, 1));
     wUInt32BE(buf, O.RH1_PTR, 37);
 
     // Simulate the swap-away-then-back by changing on-disk RH1 to something
@@ -1029,7 +1030,7 @@ describe('writer: equipped slots', () => {
     // Kilij, so Rule 2 should keep it.
     const m = readSave(buf);
     wUInt32BE(buf, O.RH1, 0x00000000); // simulate desync: ID no longer Kilij
-    m.rightHand1 = WEAPON_IDS[1]; // writer asked to restore Kilij
+    m.rightHand1 = defined(WEAPON_IDS, 1); // writer asked to restore Kilij
 
     buf = writeSave(buf, m);
 
@@ -1231,7 +1232,7 @@ describe('writer: inventory full clear on delete', () => {
     let buf = makeBlankSave();
     wUInt32BE(buf, O.INV_COUNT, 1);
     // Write an item at slot 1 with non-zero data in all fields
-    writeInvRecord(buf, 1, 0x00000000, WEAPON_IDS[2], 10, 5, 0x1016, 3, 0x01000000);
+    writeInvRecord(buf, 1, 0x00000000, defined(WEAPON_IDS, 2), 10, 5, 0x1016, 3, 0x01000000);
     // Also write durability for this item
     wUInt32BE(buf, O.DURABILITY_BASE + 5 * 8, 300);
 
@@ -1277,8 +1278,8 @@ describe('reader: deposit count early exit', () => {
 
     const m = readSave(buf);
     expect(m.deposit).toHaveLength(2);
-    expect(m.deposit[0].count).toBe(1);
-    expect(m.deposit[1].count).toBe(5);
+    expect(defined(m.deposit, 0).count).toBe(1);
+    expect(defined(m.deposit, 1).count).toBe(5);
   });
 });
 
@@ -1323,7 +1324,7 @@ describe('writer: deposit sortOrder round-trip', () => {
     m.deposit = [
       {
         category: 'goods',
-        itemId: ITEM_IDS[2],
+        itemId: defined(ITEM_IDS, 2),
         count: 1,
         durability: 0,
         unknown1: 0,
@@ -1333,8 +1334,8 @@ describe('writer: deposit sortOrder round-trip', () => {
     ];
     buf = writeSave(buf, m);
     const m2 = readSave(buf);
-    expect((m2.deposit[0].sortOrder >> 16) & 0xffff).toBe(expectHi16);
-    expect(m2.deposit[0].sortOrder & 0xffff).toBe(expectLo16);
+    expect((defined(m2.deposit, 0).sortOrder >> 16) & 0xffff).toBe(expectHi16);
+    expect(defined(m2.deposit, 0).sortOrder & 0xffff).toBe(expectLo16);
   });
 });
 
@@ -1409,8 +1410,8 @@ describe('reader: deposit bounds and type checks', () => {
     buf[b2 + 12] = 3;
     const m = readSave(buf);
     expect(m.deposit.length).toBe(2);
-    expect(m.deposit[0].category).toBe('weapons');
-    expect(m.deposit[1].category).toBe('goods');
+    expect(defined(m.deposit, 0).category).toBe('weapons');
+    expect(defined(m.deposit, 1).category).toBe('goods');
   });
 });
 
@@ -1484,7 +1485,7 @@ describe('writer: inventory edge cases', () => {
     let buf = makeBlankSave();
     const m = readSave(buf);
     m.weapons.push({
-      itemId: WEAPON_IDS[2],
+      itemId: defined(WEAPON_IDS, 2),
       count: 1,
       _slot: 0xffff,
       idx1: 0,
@@ -1499,13 +1500,13 @@ describe('writer: inventory edge cases', () => {
   test('inventory full throws when no empty slots', () => {
     let buf = makeBlankSave();
     for (let i = 0; i < O.INV_SLOTS; i++) {
-      writeInvRecord(buf, i, 0x00000000, WEAPON_IDS[2], 1, i, 0, i, 0x01000000);
+      writeInvRecord(buf, i, 0x00000000, defined(WEAPON_IDS, 2), 1, i, 0, i, 0x01000000);
     }
     wUInt32BE(buf, O.INV_COUNT, O.INV_SLOTS);
 
     const m = readSave(buf);
     m.weapons.push({
-      itemId: WEAPON_IDS[5],
+      itemId: defined(WEAPON_IDS, 5),
       count: 1,
       _slot: /** @type {any} */ (undefined),
       idx1: 999,
@@ -1521,7 +1522,7 @@ describe('writer: inventory edge cases', () => {
     let buf = makeBlankSave();
     const m = readSave(buf);
     m.rings.push({
-      itemId: RING_IDS[1],
+      itemId: defined(RING_IDS, 1),
       count: 1,
       _slot: /** @type {any} */ (undefined),
       idx1: 10,
@@ -1531,7 +1532,7 @@ describe('writer: inventory edge cases', () => {
       durability: 0,
     });
     m.goods.push({
-      itemId: ITEM_IDS[2],
+      itemId: defined(ITEM_IDS, 2),
       count: 50,
       _slot: /** @type {any} */ (undefined),
       idx1: 20,
@@ -1543,9 +1544,9 @@ describe('writer: inventory edge cases', () => {
     buf = writeSave(buf, m);
     const m2 = readSave(buf);
     expect(m2.rings).toHaveLength(1);
-    expect(m2.rings[0].itemId).toBe(RING_IDS[1]);
+    expect(defined(m2.rings, 0).itemId).toBe(RING_IDS[1]);
     expect(m2.goods).toHaveLength(1);
-    expect(m2.goods[0].count).toBe(50);
+    expect(defined(m2.goods, 0).count).toBe(50);
   });
 
   test('armor inventory items round-trip through write→read', () => {
@@ -1553,7 +1554,7 @@ describe('writer: inventory edge cases', () => {
     wUInt32BE(buf, O.INV_COUNT, 1);
     const slotBase = O.INV_TYPE_BASE;
     wUInt32BE(buf, slotBase, 0x10000000);
-    wUInt32BE(buf, slotBase + 0x04, ARMOR_IDS[0]);
+    wUInt32BE(buf, slotBase + 0x04, defined(ARMOR_IDS, 0));
     wUInt32BE(buf, slotBase + 0x08, 1);
     wUInt32BE(buf, slotBase + 0x0c, 0);
     wUInt16BE(buf, slotBase + 0x10, 0x03f4);
@@ -1562,19 +1563,19 @@ describe('writer: inventory edge cases', () => {
 
     const m = readSave(buf);
     expect(m.armor).toHaveLength(1);
-    expect(m.armor[0].itemId).toBe(ARMOR_IDS[0]);
+    expect(defined(m.armor, 0).itemId).toBe(ARMOR_IDS[0]);
 
     const written = writeSave(buf, m);
     const m2 = readSave(written);
     expect(m2.armor).toHaveLength(1);
-    expect(m2.armor[0].itemId).toBe(ARMOR_IDS[0]);
+    expect(defined(m2.armor, 0).itemId).toBe(ARMOR_IDS[0]);
   });
 
   test('new armor item with _slot=undefined gets placed and durability written', () => {
     let buf = makeBlankSave();
     const m = readSave(buf);
     m.armor.push({
-      itemId: ARMOR_IDS[0],
+      itemId: defined(ARMOR_IDS, 0),
       count: 1,
       _slot: /** @type {any} */ (undefined),
       idx1: 3,
@@ -1586,18 +1587,18 @@ describe('writer: inventory edge cases', () => {
     buf = writeSave(buf, m);
     const m2 = readSave(buf);
     expect(m2.armor).toHaveLength(1);
-    expect(m2.armor[0].itemId).toBe(ARMOR_IDS[0]);
-    expect(m2.armor[0].durability).toBe(150);
+    expect(defined(m2.armor, 0).itemId).toBe(ARMOR_IDS[0]);
+    expect(defined(m2.armor, 0).durability).toBe(150);
   });
 
   test('new item skips occupied slot before finding empty one', () => {
     let buf = makeBlankSave();
     wUInt32BE(buf, O.INV_COUNT, 1);
-    writeInvRecord(buf, 0, 0x00000000, WEAPON_IDS[2], 1, 0, 0x1016, 0, 0x01000000);
+    writeInvRecord(buf, 0, 0x00000000, defined(WEAPON_IDS, 2), 1, 0, 0x1016, 0, 0x01000000);
 
     const m = readSave(buf);
     m.weapons.push({
-      itemId: WEAPON_IDS[5],
+      itemId: defined(WEAPON_IDS, 5),
       count: 1,
       _slot: /** @type {any} */ (undefined),
       idx1: 1,
@@ -1609,24 +1610,24 @@ describe('writer: inventory edge cases', () => {
     buf = writeSave(buf, m);
     const m2 = readSave(buf);
     expect(m2.weapons).toHaveLength(2);
-    expect(m2.weapons[1]._slot).toBe(1);
+    expect(defined(m2.weapons, 1)._slot).toBe(1);
   });
 
   test('existing ring item does not trigger durability write', () => {
     let buf = makeBlankSave();
     wUInt32BE(buf, O.INV_COUNT, 1);
-    writeInvRecord(buf, 0, 0x20000000, RING_IDS[1], 1, 0, 0, 0, 0x01000000);
+    writeInvRecord(buf, 0, 0x20000000, defined(RING_IDS, 1), 1, 0, 0, 0, 0x01000000);
     const m = readSave(buf);
-    m.rings[0].count = 5;
+    Object.assign(defined(m.rings, 0), { count: 5 });
     expect(() => writeSave(buf, m)).not.toThrow();
   });
 
   test('existing goods item does not trigger durability write', () => {
     let buf = makeBlankSave();
     wUInt32BE(buf, O.INV_COUNT, 1);
-    writeInvRecord(buf, 0, 0x40000000, ITEM_IDS[2], 1, 0, 0, 0, 0x01000000);
+    writeInvRecord(buf, 0, 0x40000000, defined(ITEM_IDS, 2), 1, 0, 0, 0, 0x01000000);
     const m = readSave(buf);
-    m.goods[0].count = 10;
+    Object.assign(defined(m.goods, 0), { count: 10 });
     expect(() => writeSave(buf, m)).not.toThrow();
   });
 });
@@ -1639,7 +1640,7 @@ describe('writer: deletedSlots clearing', () => {
   test('deletedSlots clears durability and full record', () => {
     let buf = makeBlankSave();
     wUInt32BE(buf, O.INV_COUNT, 1);
-    writeInvRecord(buf, 0, 0x00000000, WEAPON_IDS[2], 1, 5, 0x1016, 0, 0x01000000);
+    writeInvRecord(buf, 0, 0x00000000, defined(WEAPON_IDS, 2), 1, 5, 0x1016, 0, 0x01000000);
     wUInt32BE(buf, O.DURABILITY_BASE + 5 * 8, 300);
 
     /** @type {import('../../js/des-savefile/model.js').FullModel} */
@@ -1656,7 +1657,7 @@ describe('writer: deletedSlots clearing', () => {
   test('full-scan fallback (no deletedSlots) clears stale items', () => {
     let buf = makeBlankSave();
     wUInt32BE(buf, O.INV_COUNT, 1);
-    writeInvRecord(buf, 0, 0x00000000, WEAPON_IDS[2], 1, 3, 0x1016, 0, 0x01000000);
+    writeInvRecord(buf, 0, 0x00000000, defined(WEAPON_IDS, 2), 1, 3, 0x1016, 0, 0x01000000);
     wUInt32BE(buf, O.DURABILITY_BASE + 3 * 8, 250);
 
     const m = readSave(buf);
@@ -1670,7 +1671,7 @@ describe('writer: deletedSlots clearing', () => {
   test('deleted slot with idx1 >= INV_SLOTS skips durability clear', () => {
     let buf = makeBlankSave();
     wUInt32BE(buf, O.INV_COUNT, 1);
-    writeInvRecord(buf, 0, 0x00000000, WEAPON_IDS[2], 1, 0xffff, 0, 0, 0x01000000);
+    writeInvRecord(buf, 0, 0x00000000, defined(WEAPON_IDS, 2), 1, 0xffff, 0, 0, 0x01000000);
     const m = readSave(makeBlankSave());
     buf = writeSave(buf, m, [0]);
     expect(rUInt32BE(buf, O.INV_TYPE_BASE)).toBe(0xffffffff);
@@ -1679,7 +1680,7 @@ describe('writer: deletedSlots clearing', () => {
   test('deletedSlots entry also in modelSlots is skipped (safety)', () => {
     let buf = makeBlankSave();
     wUInt32BE(buf, O.INV_COUNT, 1);
-    writeInvRecord(buf, 0, 0x00000000, WEAPON_IDS[2], 1, 0, 0, 0, 0x01000000);
+    writeInvRecord(buf, 0, 0x00000000, defined(WEAPON_IDS, 2), 1, 0, 0, 0, 0x01000000);
     const m = readSave(buf);
     expect(() => writeSave(buf, m, [0])).not.toThrow();
     const m2 = readSave(buf);
@@ -1702,7 +1703,7 @@ describe('writer: deletedSlots clearing', () => {
   test('full-scan fallback skips already-empty slots', () => {
     let buf = makeBlankSave();
     wUInt32BE(buf, O.INV_COUNT, 1);
-    writeInvRecord(buf, 0, 0x00000000, WEAPON_IDS[2], 1, 0, 0x1016, 0, 0x01000000);
+    writeInvRecord(buf, 0, 0x00000000, defined(WEAPON_IDS, 2), 1, 0, 0x1016, 0, 0x01000000);
     writeInvRecord(buf, 3, 0xffffffff, 0, 0, 0, 0, 0, 0);
     const m = readSave(buf);
     expect(() => writeSave(buf, m)).not.toThrow();
@@ -1719,13 +1720,13 @@ describe('writer: stale spell clearing', () => {
     wUInt32BE(buf, O.SPELL_COUNT, 3);
     for (let i = 0; i < 3; i++) {
       wUInt32BE(buf, O.SPELL_BASE + i * O.SPELL_STRIDE + O.SPELL_STATUS_OFFSET, 3);
-      wUInt32BE(buf, O.SPELL_BASE + i * O.SPELL_STRIDE + O.SPELL_ID_OFFSET, SPELL_IDS[i]);
+      wUInt32BE(buf, O.SPELL_BASE + i * O.SPELL_STRIDE + O.SPELL_ID_OFFSET, defined(SPELL_IDS, i));
     }
 
     const m = readSave(buf);
     expect(m.spells).toHaveLength(3);
 
-    m.spells = [m.spells[0]];
+    m.spells = [defined(m.spells, 0)];
     buf = writeSave(buf, m);
 
     const slot1Status = rUInt32BE(buf, O.SPELL_BASE + 1 * O.SPELL_STRIDE + O.SPELL_STATUS_OFFSET);
@@ -1746,7 +1747,7 @@ describe('writer: stale spell clearing', () => {
     }
 
     const m = readSave(buf);
-    m.spells = [{ itemId: SPELL_IDS[0], status: 2, misc1: 0, misc2: 0 }];
+    m.spells = [{ itemId: defined(SPELL_IDS, 0), status: 2, misc1: 0, misc2: 0 }];
     expect(() => writeSave(buf, m)).not.toThrow();
   });
 });
@@ -1757,7 +1758,7 @@ describe('writer: spell OOB', () => {
     const m = readSave(buf);
     m.spells = [];
     for (let i = 0; i < 3600; i++) {
-      m.spells.push({ itemId: SPELL_IDS[0], status: 3, misc1: 0, misc2: 0 });
+      m.spells.push({ itemId: defined(SPELL_IDS, 0), status: 3, misc1: 0, misc2: 0 });
     }
     expect(() => writeSave(buf, m)).toThrow(/out of bounds/);
   });
@@ -1829,8 +1830,8 @@ describe('writer: idx1 = slot invariant for newly added items', () => {
   test('new weapon gets idx1 = slot number (not global-max+1)', () => {
     let buf = makeBlankSave();
     wUInt32BE(buf, O.INV_COUNT, 2);
-    writeInvRecord(buf, 0, 0x00000000, WEAPON_IDS[2], 1, 0, 0x1016, 0, 0x01000000);
-    writeInvRecord(buf, 1, 0x00000000, WEAPON_IDS[1], 1, 1, 0x1005, 1, 0x01000000);
+    writeInvRecord(buf, 0, 0x00000000, defined(WEAPON_IDS, 2), 1, 0, 0x1016, 0, 0x01000000);
+    writeInvRecord(buf, 1, 0x00000000, defined(WEAPON_IDS, 1), 1, 1, 0x1005, 1, 0x01000000);
     wUInt32BE(buf, O.DURABILITY_BASE + 0 * 8, 300);
     wUInt32BE(buf, O.DURABILITY_BASE + 1 * 8, 200);
 
@@ -1850,7 +1851,7 @@ describe('writer: idx1 = slot invariant for newly added items', () => {
     buf = writeSave(buf, m);
 
     const m2 = readSave(buf);
-    const newWeapon = m2.weapons.find((w) => w.itemId === WEAPON_IDS[3] >>> 0);
+    const newWeapon = m2.weapons.find((w) => w.itemId === defined(WEAPON_IDS, 3) >>> 0);
     expect(newWeapon).toBeDefined();
     expect(newWeapon?.idx1).toBe(newWeapon?._slot);
     expect(newWeapon?.idx1).not.toBe(2 + 100);
@@ -1860,11 +1861,11 @@ describe('writer: idx1 = slot invariant for newly added items', () => {
   test('new weapon equipped via editor gets correct hotbar pointer', () => {
     let buf = makeBlankSave();
     wUInt32BE(buf, O.INV_COUNT, 1);
-    writeInvRecord(buf, 0, 0x00000000, WEAPON_IDS[2], 1, 0, 0x1016, 0, 0x01000000);
+    writeInvRecord(buf, 0, 0x00000000, defined(WEAPON_IDS, 2), 1, 0, 0x1016, 0, 0x01000000);
     wUInt32BE(buf, O.DURABILITY_BASE + 0 * 8, 300);
 
     const m = readSave(buf);
-    const newItemId = WEAPON_IDS[3];
+    const newItemId = defined(WEAPON_IDS, 3);
     m.weapons.push(
       /** @type {import('../../js/des-savefile/model.js').FullInventoryItem} */ (
         /** @type {unknown} */ ({
@@ -1887,10 +1888,10 @@ describe('writer: idx1 = slot invariant for newly added items', () => {
   test('new ring equipped via editor gets correct pointer', () => {
     let buf = makeBlankSave();
     wUInt32BE(buf, O.INV_COUNT, 1);
-    writeInvRecord(buf, 0, 0x20000000, RING_IDS[0], 1, 0, 0x01, 0, 0x01000000);
+    writeInvRecord(buf, 0, 0x20000000, defined(RING_IDS, 0), 1, 0, 0x01, 0, 0x01000000);
 
     const m = readSave(buf);
-    const newRingId = RING_IDS[1];
+    const newRingId = defined(RING_IDS, 1);
     m.rings.push(
       /** @type {import('../../js/des-savefile/model.js').FullInventoryItem} */ (
         /** @type {unknown} */ ({
@@ -1929,7 +1930,7 @@ describe('writer: _slot null safety', () => {
 
     const m = readSave(buf);
     m.weapons.push({
-      itemId: WEAPON_IDS[2],
+      itemId: defined(WEAPON_IDS, 2),
       count: 1,
       _slot: /** @type {any} */ (null), // null, not undefined
       idx1: 0,
@@ -1943,7 +1944,7 @@ describe('writer: _slot null safety', () => {
     // The item should have been placed as new (at slot 0 or later), not
     // silently treated as slot 0 and overwritten.
     expect(m2.weapons).toHaveLength(1);
-    expect(m2.weapons[0].itemId).toBe(WEAPON_IDS[2]);
+    expect(defined(m2.weapons, 0).itemId).toBe(WEAPON_IDS[2]);
   });
 });
 

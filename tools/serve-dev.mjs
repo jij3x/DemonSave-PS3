@@ -40,7 +40,8 @@ const MIME_TYPES = {
 
 const server = createServer((req, res) => {
   // Parse URL, default to index.html
-  let urlPath = decodeURIComponent((req.url ?? '/').split('?')[0]);
+  // Safe: split('?') always yields at least one segment.
+  let urlPath = decodeURIComponent(/** @type {string} */ ((req.url ?? '/').split('?')[0]));
   if (urlPath === '/') urlPath = '/index.html';
 
   // Prevent path traversal outside ROOT
