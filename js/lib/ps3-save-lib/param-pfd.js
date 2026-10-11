@@ -94,7 +94,11 @@ function entryData(entry) {
   // 4 × file_hashes: 80 bytes
   let off = 8 + 65 + 7 + 64;
   for (let i = 0; i < 4; i++) {
-    buf.set(entry.fileHashes[i], off);
+    const h = entry.fileHashes[i];
+    if (!h) {
+      throw new Error(`PFD entry "${entry.fileName}" has fewer than 4 file hashes (corrupt entry)`);
+    }
+    buf.set(h, off);
     off += 20;
   }
   // padding_1: 40 bytes
@@ -137,7 +141,11 @@ function writeEntryHashData(entry, buf, off) {
   buf.set(entry.key, off);
   off += 64;
   for (let i = 0; i < 4; i++) {
-    buf.set(entry.fileHashes[i], off);
+    const h = entry.fileHashes[i];
+    if (!h) {
+      throw new Error(`PFD entry "${entry.fileName}" has fewer than 4 file hashes (corrupt entry)`);
+    }
+    buf.set(h, off);
     off += 20;
   }
   buf.set(entry.padding1, off);
@@ -208,7 +216,9 @@ export function generateHashKeyForSecureFileID(secureId) {
         key[i] = 10;
         break;
       default:
-        key[i] = secureId[j];
+        // Safe: secureId is length-checked to 16 above, and exactly 16
+        // non-magic positions consume j in [0, 16).
+        key[i] = /** @type {number} */ (secureId[j]);
         j++;
         break;
     }
@@ -597,7 +607,8 @@ function hashTableBuffer(pfd) {
   writeU64BE(buf, 8, pfd.numTotal);
   writeU64BE(buf, 16, pfd.numUsed);
   for (let i = 0; i < pfd.hashEntries.length; i++) {
-    writeU64BE(buf, 24 + i * 8, pfd.hashEntries[i]);
+    // Safe: loop is bounded by hashEntries.length.
+    writeU64BE(buf, 24 + i * 8, /** @type {bigint} */ (pfd.hashEntries[i]));
   }
   return buf;
 }
@@ -611,7 +622,8 @@ function sigTableBuffer(pfd) {
   const numSlots = pfd.sigTable.length;
   const buf = new Uint8Array(numSlots * 20);
   for (let i = 0; i < numSlots; i++) {
-    buf.set(pfd.sigTable[i], i * 20);
+    // Safe: loop is bounded by sigTable.length.
+    buf.set(/** @type {Uint8Array} */ (pfd.sigTable[i]), i * 20);
   }
   return buf;
 }
@@ -658,8 +670,15 @@ function getBottomHash(pfd) {
  */
 function getBucketChainHash(entryIndex, pfd) {
   const entry = pfd.entries[entryIndex];
+  if (!entry) {
+    throw new Error(`PFD entry index ${entryIndex} out of range (${pfd.entries.length} entries)`);
+  }
   const tableIndex = calculateHashTableEntryIndex(entry.fileName, pfd.numReserved);
-  let currentIndex = pfd.hashEntries[Number(tableIndex)];
+  const rawIndex = pfd.hashEntries[Number(tableIndex)];
+  // A missing bucket head (corrupt table) is reported as "inconsistent"
+  // (null), the same convention as the 0xFFFF…F empty-bucket pointer:
+  // routing it to numUsed makes the `< numUsed` check below fail through.
+  let currentIndex = rawIndex === undefined ? pfd.numUsed : rawIndex;
 
   // Bounds-check against numUsed (actual entries[] length), not numTotal
   // (which includes reserved padding slots never parsed).
@@ -683,7 +702,8 @@ function getBucketChainHash(entryIndex, pfd) {
     const entryHashSize = 65 + 64 + 80 + 40 + 8; // 257 bytes per entry
     const hashData = new Uint8Array(chainEntries.length * entryHashSize);
     for (let i = 0; i < chainEntries.length; i++) {
-      writeEntryHashData(chainEntries[i], hashData, i * entryHashSize);
+      // Safe: loop is bounded by chainEntries.length.
+      writeEntryHashData(/** @type {PFDEntry} */ (chainEntries[i]), hashData, i * entryHashSize);
     }
     return hmacSha1(pfd.realkey, hashData, 0, hashData.length);
   }
@@ -716,7 +736,13 @@ function validAllEntryHashes(fileData, fix, pfd, skipSet = null, failures = null
     }
     forEachActiveHashIndex(entry, pfd, (i, key) => {
       const hash = hmacSha1(key, data, 0, data.length);
-      if (!compareBytes(hash, entry.fileHashes[i])) {
+      const expected = entry.fileHashes[i];
+      if (expected === undefined) {
+        throw new Error(
+          `PFD entry "${entry.fileName}" is missing file hash at index ${i} (corrupt entry)`,
+        );
+      }
+      if (!compareBytes(hash, expected)) {
         if (fix) {
           entry.fileHashes[i] = hash;
         } else {
@@ -724,7 +750,7 @@ function validAllEntryHashes(fileData, fix, pfd, skipSet = null, failures = null
             failures.push({
               entry: entry.fileName,
               hashIndex: i,
-              expected: entry.fileHashes[i],
+              expected: expected,
               actual: hash,
             });
           }
@@ -752,7 +778,9 @@ function validDHKCID2(fix, pfd, failures = null) {
   const bucketCache = new Map();
   let allValid = true;
   for (let i = 0; i < pfd.entries.length; i++) {
-    const index = Number(calculateHashTableEntryIndex(pfd.entries[i].fileName, pfd.numReserved));
+    // Safe: loop is bounded by pfd.entries.length.
+    const entry = /** @type {PFDEntry} */ (pfd.entries[i]);
+    const index = Number(calculateHashTableEntryIndex(entry.fileName, pfd.numReserved));
     let hash = bucketCache.get(index);
     if (!hash) {
       hash = getBucketChainHash(i, pfd);
@@ -761,18 +789,22 @@ function validDHKCID2(fix, pfd, failures = null) {
       if (hash === null) {
         if (fix) {
           throw new Error(
-            `PFD hash table is inconsistent: entry "${pfd.entries[i].fileName}" has no valid bucket chain`,
+            `PFD hash table is inconsistent: entry "${entry.fileName}" has no valid bucket chain`,
           );
         }
         if (failures) {
-          failures.push({ entry: pfd.entries[i].fileName, reason: 'no valid bucket chain' });
+          failures.push({ entry: entry.fileName, reason: 'no valid bucket chain' });
         }
         allValid = false;
         continue;
       }
       bucketCache.set(index, hash);
     }
-    if (!compareBytes(hash, pfd.sigTable[index])) {
+    const sig = pfd.sigTable[index];
+    if (sig === undefined) {
+      throw new Error(`PFD signature table index ${index} out of range (corrupt PFD)`);
+    }
+    if (!compareBytes(hash, sig)) {
       if (fix) {
         pfd.sigTable[index] = hash;
       } else {
@@ -804,7 +836,8 @@ function validFileCID(fix, pfd, failures = null) {
   let allValid = true;
   for (let i = 0; i < pfd.sigTable.length; i++) {
     if (usedIndices.has(i)) continue;
-    if (!compareBytes(defHash, pfd.sigTable[i])) {
+    // Safe: loop is bounded by sigTable.length.
+    if (!compareBytes(defHash, /** @type {Uint8Array} */ (pfd.sigTable[i]))) {
       if (fix) {
         pfd.sigTable[i] = defHash.slice();
       } else {
@@ -1147,7 +1180,13 @@ function validEntryHashForFile(fileData, entryOrName, pfd) {
   let valid = true;
   forEachActiveHashIndex(entry, pfd, (i, key) => {
     const hash = hmacSha1(key, fileData, 0, fileData.length);
-    if (!compareBytes(hash, entry.fileHashes[i])) {
+    const expected = entry.fileHashes[i];
+    if (expected === undefined) {
+      throw new Error(
+        `PFD entry "${entry.fileName}" is missing file hash at index ${i} (corrupt entry)`,
+      );
+    }
+    if (!compareBytes(hash, expected)) {
       valid = false;
       return false; // early exit
     }
@@ -1359,7 +1398,8 @@ export function createPfdForFiles(fileList, secureFileId, options = {}) {
   // Create entries for each file
   pfd.entries = [];
   for (let i = 0; i < numFiles; i++) {
-    const file = fileList[i];
+    // Safe: loop is bounded by numFiles = fileList.length.
+    const file = /** @type {{ name: string, size: number }} */ (fileList[i]);
     const fileName = file.name.toUpperCase();
 
     // Early filename length validation (also checked at serialization)
@@ -1400,14 +1440,18 @@ export function createPfdForFiles(fileList, secureFileId, options = {}) {
       // Collision — chain from the existing entry
       let prevIdx = Number(pfd.hashEntries[bucket]);
       let guard = 0;
-      while (pfd.entries[prevIdx].additionEntry !== 0xffffffffffffffffn) {
+      // Safe: chain indices are only ever assigned from i < numFiles during
+      // this loop, so entries[prevIdx] is always defined here.
+      let prev = /** @type {PFDEntry} */ (pfd.entries[prevIdx]);
+      while (prev.additionEntry !== 0xffffffffffffffffn) {
         // Guard against infinite loops from corrupted chain pointers.
         if (++guard > numFiles) {
           throw new Error('Hash chain cycle detected during PFD creation');
         }
-        prevIdx = Number(pfd.entries[prevIdx].additionEntry);
+        prevIdx = Number(prev.additionEntry);
+        prev = /** @type {PFDEntry} */ (pfd.entries[prevIdx]);
       }
-      pfd.entries[prevIdx].additionEntry = BigInt(i);
+      prev.additionEntry = BigInt(i);
     }
   }
 

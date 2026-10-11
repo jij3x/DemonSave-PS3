@@ -7,7 +7,9 @@
 
 /**
  * Lookup table for fast hex char → nibble conversion.
- * Indexed by char code (0-127). -1 = invalid character.
+ * Indexed by char code (0-127). -1 = invalid character. Reads beyond the
+ * table (char code ≥ 128) return undefined and are rejected by fromHex's
+ * guard alongside -1 values.
  */
 const HEX_VAL = new Int8Array(128).fill(-1);
 for (let i = 0; i < 10; i++) HEX_VAL[48 + i] = i; // '0'-'9'
@@ -41,7 +43,11 @@ export function fromHex(hex) {
   for (let i = 0; i < out.length; i++) {
     const hi = HEX_VAL[hex.charCodeAt(i * 2)];
     const lo = HEX_VAL[hex.charCodeAt(i * 2 + 1)];
-    if (hi < 0 || lo < 0) {
+    // hi/lo are undefined when the char code is ≥ 128 (beyond the table)
+    // and -1 for ASCII non-hex chars; both mean "invalid hex character".
+    // Previously the undefined case slipped past the `< 0` check and
+    // silently encoded a wrong byte.
+    if (hi === undefined || lo === undefined || hi < 0 || lo < 0) {
       throw new TypeError('fromHex: input contains invalid hex characters');
     }
     out[i] = (hi << 4) | lo;
@@ -72,7 +78,8 @@ export function toHex(bytes) {
   // Pre-allocate the array to avoid dynamic resizing.
   const parts = new Array(bytes.length);
   for (let i = 0; i < bytes.length; i++) {
-    parts[i] = HEX_CHARS[bytes[i] & 0xff];
+    // Safe: `& 0xff` yields 0-255 and HEX_CHARS is fully populated for 0-255.
+    parts[i] = /** @type {string} */ (HEX_CHARS[bytes[i] & 0xff]);
   }
   return parts.join('');
 }
@@ -96,7 +103,8 @@ export function compareBytes(a, b) {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) {
-    diff |= a[i] ^ b[i];
+    // Safe: i < a.length and lengths are equal, so both reads are defined.
+    diff |= /** @type {number} */ (a[i]) ^ /** @type {number} */ (b[i]);
   }
   return diff === 0;
 }

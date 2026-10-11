@@ -7,6 +7,7 @@ import {
   swap64Halves,
   asInt16,
   asInt32,
+  rByte,
   rInt16BE,
   rInt32BE,
   rUInt16BE,
@@ -41,6 +42,16 @@ describe('swap16', () => {
   });
   test('0x0000 palindrome', () => {
     expect(swap16(0x0000)).toBe(0x0000);
+  });
+});
+
+describe('rByte', () => {
+  test('reads an in-bounds byte', () => {
+    expect(rByte(new Uint8Array([0x41, 0x42]), 1)).toBe(0x42);
+  });
+  test('throws RangeError on out-of-bounds read instead of returning undefined', () => {
+    expect(() => rByte(new Uint8Array([0x41]), 1)).toThrow(RangeError);
+    expect(() => rByte(new Uint8Array(0), 0)).toThrow(/out of bounds/i);
   });
 });
 

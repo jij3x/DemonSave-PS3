@@ -213,7 +213,8 @@ export function getDirectoryName(sfo) {
 export function getTitleId(sfo) {
   const dir = getDirectoryName(sfo);
   if (!dir) return '';
-  return dir.split('-')[0];
+  // Safe: split() on a non-empty string always yields at least one element.
+  return /** @type {string} */ (dir.split('-')[0]);
 }
 /** @param {ReturnType<typeof parseParamSfo>} sfo @returns {string} */
 export function getAccountId(sfo) {
