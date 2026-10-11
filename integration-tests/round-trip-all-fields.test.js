@@ -719,7 +719,10 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
     expect(accountId).toBe(newAccountId);
 
     // All slot model fields must match the original factory values
-    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), getExpectedModel(1));
+    assertModelsMatch(
+      extractComparableModel(defined(slots, 0).session.fullModel),
+      getExpectedModel(1),
+    );
   });
 
   test('combined SFO + slot model fields change simultaneously', async () => {
@@ -956,7 +959,10 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
 
     // All UI-visible fields should match the original factory values
-    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), getExpectedModel(1));
+    assertModelsMatch(
+      extractComparableModel(defined(slots, 0).session.fullModel),
+      getExpectedModel(1),
+    );
 
     // Equipment pointers on disk must match the ORIGINAL values (not tampered)
     const fm = defined(slots, 0).session.fullModel;

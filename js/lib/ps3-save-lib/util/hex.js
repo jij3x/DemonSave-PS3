@@ -78,8 +78,9 @@ export function toHex(bytes) {
   // Pre-allocate the array to avoid dynamic resizing.
   const parts = new Array(bytes.length);
   for (let i = 0; i < bytes.length; i++) {
-    // Safe: `& 0xff` yields 0-255 and HEX_CHARS is fully populated for 0-255.
-    parts[i] = /** @type {string} */ (HEX_CHARS[bytes[i] & 0xff]);
+    // Safe: i < bytes.length, and `& 0xff` yields 0-255 where HEX_CHARS is
+    // fully populated.
+    parts[i] = /** @type {string} */ (HEX_CHARS[/** @type {number} */ (bytes[i]) & 0xff]);
   }
   return parts.join('');
 }

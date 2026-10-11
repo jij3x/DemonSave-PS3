@@ -665,9 +665,9 @@ export function writeSaveInPlace(bytes, m, deletedSlots) {
         // This is preserved binary data, not user input — treat 0 as "no data".
         if (durability === undefined && Array.isArray(rec.flags) && rec.flags.length >= 7) {
           // Safe: length is checked to be at least 7, so indices 5 and 6 exist.
-          const dur2 =
-            ((/** @type {number} */ (rec.flags[5]) & 0xff) << 8) |
-            (/** @type {number} */ (rec.flags[6]) & 0xff);
+          const f5 = /** @type {number} */ (rec.flags[5]);
+          const f6 = /** @type {number} */ (rec.flags[6]);
+          const dur2 = ((f5 & 0xff) << 8) | (f6 & 0xff);
           if (dur2) durability = dur2;
         }
         // No Tier 3 default — throw if still no value.
@@ -733,8 +733,10 @@ export function writeSaveInPlace(bytes, m, deletedSlots) {
   bytes[O.ARCH_SEALED] = (rByte(bytes, O.ARCH_SEALED) & 0xbf) | (0x40 * (m.archSealed ? 0 : 1));
 
   /* ---- NPC flags (read-modify-write bit masking) ---- */
-  bytes[O.SAGE_FREKE] = (rByte(bytes, O.SAGE_FREKE) & 0xfb) | (0x04 * (m.sageFreke.friendly ? 1 : 0));
-  bytes[O.SAGE_FREKE] = (rByte(bytes, O.SAGE_FREKE) & 0xf7) | (0x08 * (m.sageFreke.hostile ? 1 : 0));
+  bytes[O.SAGE_FREKE] =
+    (rByte(bytes, O.SAGE_FREKE) & 0xfb) | (0x04 * (m.sageFreke.friendly ? 1 : 0));
+  bytes[O.SAGE_FREKE] =
+    (rByte(bytes, O.SAGE_FREKE) & 0xf7) | (0x08 * (m.sageFreke.hostile ? 1 : 0));
   bytes[O.SAGE_FREKE] = (rByte(bytes, O.SAGE_FREKE) & 0xef) | (0x10 * (m.sageFreke.dead ? 1 : 0));
 
   bytes[O.THOMAS] = (rByte(bytes, O.THOMAS) & 0xbf) | (0x40 * (m.thomas.friendly ? 1 : 0));

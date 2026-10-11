@@ -5,11 +5,9 @@
  * DEFLATE compression by round-tripping through fflate's unzipSync() and
  * checking that every entry's content matches the original input.
  */
-
 import { buildZipAsync } from '../../js/ui/io.js';
-import { unzipSync } from 'fflate';
-import { defined } from '../helpers.js';
 
+import { unzipSync } from 'fflate';
 describe('ZIP export (buildZipAsync)', () => {
   test('round-trips a single file with correct content', async () => {
     const files = new Map([['USER.DAT', new Uint8Array([0x00, 0x01, 0x02, 0x03, 0x04, 0x05])]]);
@@ -20,7 +18,9 @@ describe('ZIP export (buildZipAsync)', () => {
 
     const extracted = unzipSync(zipBytes);
     expect(Object.keys(extracted)).toEqual(['USER.DAT']);
-    expect(Array.from((extracted['USER.DAT'] ?? new Uint8Array()))).toEqual([0x00, 0x01, 0x02, 0x03, 0x04, 0x05]);
+    expect(Array.from(extracted['USER.DAT'] ?? new Uint8Array())).toEqual([
+      0x00, 0x01, 0x02, 0x03, 0x04, 0x05,
+    ]);
   });
 
   test('round-trips multiple files', async () => {
@@ -38,8 +38,8 @@ describe('ZIP export (buildZipAsync)', () => {
     const extracted = unzipSync(zipBytes);
 
     expect(Object.keys(extracted).sort()).toEqual(['PARAM.SFO', 'USER.DAT']);
-    expect(Array.from((extracted['PARAM.SFO'] ?? new Uint8Array()))).toEqual(Array.from(fileA));
-    expect(Array.from((extracted['USER.DAT'] ?? new Uint8Array()))).toEqual(Array.from(fileB));
+    expect(Array.from(extracted['PARAM.SFO'] ?? new Uint8Array())).toEqual(Array.from(fileA));
+    expect(Array.from(extracted['USER.DAT'] ?? new Uint8Array())).toEqual(Array.from(fileB));
   });
 
   test('produces a valid ZIP signature', async () => {

@@ -151,7 +151,7 @@ export function ctrEncrypt(key, input, length) {
   const xored = new Uint8Array(numBlocks * 16);
   for (let i = 0; i < numBlocks * 16; i++) {
     // Safe: input length is guarded above; keystream is numBlocks*16 bytes.
-    xored[i] = input[i] ^ /** @type {number} */ (allKeystreams[i]);
+    xored[i] = /** @type {number} */ (input[i]) ^ /** @type {number} */ (allKeystreams[i]);
   }
 
   // Batch encrypt all XOR'd blocks at once

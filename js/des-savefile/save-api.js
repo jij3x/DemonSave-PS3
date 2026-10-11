@@ -271,7 +271,8 @@ export function slotExists(rawFiles, saveSlot) {
  */
 function resolveRotational(files, variants) {
   for (let i = 0; i < variants.length; i++) {
-    const next = variants[(i + 1) % variants.length];
+    // Safe: (i + 1) % variants.length is always a valid index.
+    const next = /** @type {string} */ (variants[(i + 1) % variants.length]);
     if (!files.has(next.toLowerCase())) {
       // This variant's successor is absent → it should be the active file.
       // Only return it if it actually exists on disk.
@@ -906,7 +907,9 @@ export async function exportEncryptedSave(
     const result = /** @type {CryptoResult} */ (encryptResults[i]);
     const job = /** @type {CryptoJob} */ (validJobs[i]);
     if (!result.ok) {
-      throw new Error(`Failed to encrypt ${job.fileName}: ${result.error?.message ?? 'Unknown error'}`);
+      throw new Error(
+        `Failed to encrypt ${job.fileName}: ${result.error?.message ?? 'Unknown error'}`,
+      );
     }
     const lowerName = job.fileName.toLowerCase();
     encryptedFiles.set(lowerName, result.result);

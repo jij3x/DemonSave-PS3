@@ -144,9 +144,10 @@ const deepFreeze = _deepFreeze;
 for (const cat of _categories) {
   // Safe: _categoryData is populated for every category in _categories
   // by the loop above.
-  const catData = /** @type {{ids: number[], names: string[], itemsMap: Record<string, DbItem>}} */ (
-    _categoryData[cat]
-  );
+  const catData =
+    /** @type {{ids: number[], names: string[], itemsMap: Record<string, DbItem>}} */ (
+      _categoryData[cat]
+    );
   deepFreeze(catData.ids);
   deepFreeze(catData.names);
   deepFreeze(catData.itemsMap);

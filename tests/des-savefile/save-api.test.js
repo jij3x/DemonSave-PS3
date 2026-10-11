@@ -17,7 +17,13 @@ import { defined } from '../helpers.js';
 import { writeSave } from '../../js/des-savefile/writer.js';
 import { wInt32BE } from '../../js/lib/ps3-save-lib/index.js';
 import * as O from '../../js/des-savefile/offsets.js';
-import { makeBlankSave, makeSfo, makeSecondary, makeUnencryptedSaveFiles, makeMultiSlotFiles } from './helpers.js';
+import {
+  makeBlankSave,
+  makeSfo,
+  makeSecondary,
+  makeUnencryptedSaveFiles,
+  makeMultiSlotFiles,
+} from './helpers.js';
 
 describe('resolveSaveFiles', () => {
   // Stale zeroed-out file from a deleted character must NOT be selected when

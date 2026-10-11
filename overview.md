@@ -409,13 +409,13 @@ tests (round-trips on real files).
 ### What's covered
 
 - **Crypto primitives** — AES, HMAC-SHA1, CTR-like mode
-- **Endian & hex helpers** — big-endian binary I/O
+- **Endian & hex helpers** — big-endian binary I/O (`rByte` bounds-checked single-byte reads, hex table lookups)
 - **PARAM.SFO** — `ACCOUNT_ID` read/write, copy-protection removal, profile number round-trip
 - **PARAM.PFD** — decrypt/encrypt, full hash-chain rebuild, create-from-scratch
 - **Reader/Writer** — idempotency, inventory/deposit/equipment round-trips, range validation
 - **Model** — sanitize/merge round-trip, binary-internal field handling
 - **Gateway API** — open/write/export, multi-slot resolution, encrypted↔decrypted transitions
-- **Type safety** — `tsc --checkJs` with JSDoc annotations (0 type errors, 0 `@ts-nocheck` across all checked modules)
+- **Type safety** — `tsc --checkJs` with JSDoc annotations and `noUncheckedIndexedAccess` (0 type errors, 0 `@ts-nocheck` across all checked modules; every indexed read is proven defined or guarded)
 - **Integration** — save → edit → re-save → re-read across multi-slot folders, all fields, realistic data, and every format combination
 - **Fuzzing** — coverage-guided fuzzing via Jazzer.js of every untrusted-binary parser (`readSave`, `parseParamPfd`, `parseParamSfo`), the read→write→read round-trip, and the full `openSave` pipeline (see [`howto.md`](howto.md) → Fuzzing). A shared oracle (`fuzz/oracle.js`) enforces that every input either yields a well-formed value or throws a clean domain `Error`. Fuzzing has already surfaced and fixed real missing-guard bugs (non-finite floats in the reader, OOB count/offset reads in the PFD/SFO parsers).
 
