@@ -9,7 +9,7 @@ import spellsData from '../../js/des-db/spells.js';
 import hairstylesData from '../../js/des-db/hairstyles.js';
 import relUpgradesData from '../../js/des-db/rel-upgrades.js';
 import relTypesData from '../../js/des-db/rel-types.js';
-import { bad , defined} from '../helpers.js';
+import { bad, defined } from '../helpers.js';
 
 /* ---- JSDoc type definitions (shapes inferred from des-db data modules) ---- */
 

@@ -150,7 +150,10 @@ export function renderInventory(category, records, invIdxByRef) {
  */
 export function makeInventoryRow(category, rec, typeIdHint = null, invIdxByRef) {
   const { ids, names } = getCategoryData(category);
-  const layout = MISC1_LAYOUT[category];
+  // Safe: category is one of the four keys MISC1_LAYOUT is typed over.
+  const layout = /** @type {Misc1Layout} */ (
+    MISC1_LAYOUT[/** @type {'weapons'|'armor'|'rings'|'goods'} */ (category)]
+  );
   const tr = document.createElement('tr');
 
   // Determine type ID for count-visibility checks.

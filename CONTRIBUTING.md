@@ -166,6 +166,20 @@ Formatting and linting are enforced.
   public functions with JSDoc; `npm run lint:types` must report zero errors and
   there must be no `@ts-nocheck` in checked modules. Do not introduce a
   TypeScript compile step or a bundler into the runtime path.
+  Type checking runs with `noUncheckedIndexedAccess`: every indexed read
+  (`arr[i]`, `record[key]`) is `T | undefined`. Conventions for satisfying it,
+  in preference order:
+  1. Sharpen the type (exact object keys, tuple types) when the shape is
+     invariant — e.g. `EQ_CATEGORY` / `EQ_IDS` in `js/ui/core/dom-helpers.js`.
+  2. Route through a guarded helper or existing check (`rByte()` in
+     `util/endian.js`, `getItem()` in `des-db`, `defined()` in
+     `tests/helpers.js` for fixture reads in tests).
+  3. Throw a clear domain error for genuinely-possible misses (fix-forward
+     style), with a test for the new failure path.
+  4. `?? fallback` only where the default is semantically correct.
+  5. `/** @type {T} */ (expr)` casts are allowed **only** for provably-safe
+     reads (loop-bounded, construction-invariant) and require a brief
+     justification comment.
 
 ```bash
 npm run format      # auto-format

@@ -9,7 +9,7 @@
 
 export {};
 
-import { bad , defined} from '../helpers.js';
+import { bad, defined } from '../helpers.js';
 
 const {
   populateCombos,

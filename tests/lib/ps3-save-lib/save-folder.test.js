@@ -21,7 +21,7 @@ import {
   fromHex,
   toHex,
 } from '../../../js/lib/ps3-save-lib/index.js';
-import { bad , defined} from '../../helpers.js';
+import { bad, defined } from '../../helpers.js';
 
 /**
  * Build a synthetic PFD with PARAM.SFO + USER.DAT entries,

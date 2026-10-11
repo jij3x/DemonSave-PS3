@@ -25,7 +25,7 @@ import {
   getStaticKey,
 } from '../../../js/lib/ps3-save-lib/index.js';
 import { decryptWithPortability } from '../../../js/lib/ps3-save-lib/crypto/aes.js';
-import { bad , defined} from '../../helpers.js';
+import { bad, defined } from '../../helpers.js';
 
 const SECURE_ID = fromHex('0123456789ABCDEFFEDCBA9876543210');
 
@@ -906,7 +906,8 @@ describe('decryptFile with force=true', () => {
   test('serialization throws a clear error when an entry lacks its 4 file hashes', () => {
     const pfd = makeUserPfd();
     // Corrupt entry shape: drop hash slots (normally always 4).
-    defined(pfd.entries, 0).fileHashes = [defined(pfd.entries, 0).fileHashes[0]];
+    const entry = defined(pfd.entries, 0);
+    entry.fileHashes = [defined(entry.fileHashes, 0)];
     expect(() => getParamPfdCombinedData(pfd)).toThrow(/fewer than 4 file hashes/);
   });
 });
@@ -1120,7 +1121,9 @@ describe('getBucketChainHash: null and corrupt chains', () => {
     // can be < numUsed but >= entries.length → entries[Number(currentIndex)]
     // returns undefined → "PFD hash chain corrupt" throw.
     pfd.numUsed = 10n; // entries.length is only 1
-    const bucket = Number(calculateHashTableEntryIndex(defined(pfd.entries, 0).fileName, pfd.numReserved));
+    const bucket = Number(
+      calculateHashTableEntryIndex(defined(pfd.entries, 0).fileName, pfd.numReserved),
+    );
     pfd.hashEntries[bucket] = 5n; // 5 < numUsed(10) but >= entries.length(1)
     const data = new Map();
     data.set('user.dat', new Uint8Array(32));

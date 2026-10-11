@@ -488,7 +488,9 @@ export function createPopulatedUserDat(slot) {
   // ---- Misc ----
   buf[O.CLEAR_COUNT] = m.clearCount & 0xff;
   // archSealed: bit 6 (0x40), inverted — sealed=true means bit is CLEAR
-  buf[O.ARCH_SEALED] = m.archSealed ? defined(buf, O.ARCH_SEALED) & ~0x40 : defined(buf, O.ARCH_SEALED) | 0x40;
+  buf[O.ARCH_SEALED] = m.archSealed
+    ? defined(buf, O.ARCH_SEALED) & ~0x40
+    : defined(buf, O.ARCH_SEALED) | 0x40;
 
   // ---- NPC flags ----
   // sageFreke: bit2=friendly, bit3=hostile, bit4=dead
@@ -985,7 +987,10 @@ function createRealisticUnencryptedFolder(slots, opts = {}) {
     // Create variants 0 and 2 (skip variant 1) → variant 0 is active
     // because its successor (variant 1) is absent.
     files.set(defined(variants, 0).toLowerCase(), { name: variants[0], bytes: userDat });
-    files.set(defined(variants, 2).toLowerCase(), { name: variants[2], bytes: new Uint8Array(userDat) });
+    files.set(defined(variants, 2).toLowerCase(), {
+      name: variants[2],
+      bytes: new Uint8Array(userDat),
+    });
   }
 
   if (opts.assets) {

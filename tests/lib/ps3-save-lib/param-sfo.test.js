@@ -15,7 +15,7 @@ import {
   removeCopyProtection,
   FMT,
 } from '../../../js/lib/ps3-save-lib/index.js';
-import { bad , defined} from '../../helpers.js';
+import { bad, defined } from '../../helpers.js';
 
 /**
  * Build a minimal synthetic PARAM.SFO buffer for testing.
@@ -98,7 +98,8 @@ function buildSfo(entries) {
     const fmtDisk = ((fmtNative & 0xff) << 8) | ((fmtNative >> 8) & 0xff);
     dv.setUint16(off + 2, fmtDisk, true);
     // data len (LE)
-    const dataLen = defined(entries, i).dataFmt === FMT.INT32 ? 4 : defined(entries, i).value.length + 1;
+    const dataLen =
+      defined(entries, i).dataFmt === FMT.INT32 ? 4 : defined(entries, i).value.length + 1;
     dv.setUint32(off + 4, dataLen, true);
     // data max len (LE)
     dv.setUint32(off + 8, dataLen, true);

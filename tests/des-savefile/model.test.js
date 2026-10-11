@@ -3,7 +3,7 @@
  */
 
 import { sanitizeModel, mergeModel } from '../../js/des-savefile/model.js';
-import { setBad , defined} from '../helpers.js';
+import { setBad, defined } from '../helpers.js';
 
 // Helper: create a full model (as reader.readSave would produce)
 /** @returns {import('../../js/des-savefile/model.js').FullModel} */
