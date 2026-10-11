@@ -249,7 +249,8 @@ export async function readFilesFromDataTransfer(items) {
   // so use an indexed loop instead of for…of.
   const entries = [];
   for (let i = 0; i < items.length; i++) {
-    const item = items[i];
+    // Safe: loop is bounded by items.length.
+    const item = /** @type {DataTransferItem} */ (items[i]);
     if (item.webkitGetAsEntry) {
       const entry = item.webkitGetAsEntry();
       if (entry) entries.push(entry);

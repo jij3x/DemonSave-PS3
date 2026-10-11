@@ -51,7 +51,10 @@ export function setupWarpAndWorld() {
   warpLocation.addEventListener('change', (e) => {
     const idx = parseInt(/** @type {HTMLSelectElement} */ (e.target).value, 10);
     if (isNaN(idx) || idx < 0 || idx >= WARPS.length) return;
-    const area = WARPS[idx];
+    // Safe: idx is bounds-checked above.
+    const area = /** @type {{world: number, block: number, x: number, y: number, z: number, rot: number}} */ (
+      WARPS[idx]
+    );
     setVal('world', area.world);
     setVal('block', area.block);
     setVal('xpos', area.x);

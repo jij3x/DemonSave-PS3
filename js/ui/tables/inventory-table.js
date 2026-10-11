@@ -42,8 +42,11 @@ import {
  * Per-category misc1 layout.
  * - 'split'  = weapons/armor: exposed as two inputs (hi-byte Class + lo-byte Class Idx)
  * - 'single' = rings/goods:  exposed as a single input (sort/category value)
+ *
+ * Typed exactly (keyed by the four inventory categories) so
+ * MISC1_LAYOUT[category] lookups are total.
+ * @type {{weapons: Misc1Layout, armor: Misc1Layout, rings: Misc1Layout, goods: Misc1Layout}}
  */
-/** @type {Record<string, Misc1Layout>} */
 const MISC1_LAYOUT = {
   weapons: { split: true, hiClass: 'inv-misc1hi', loClass: 'inv-misc1lo' },
   armor: { split: true, hiClass: 'inv-misc1hi', loClass: 'inv-misc1lo' },
@@ -215,7 +218,8 @@ export function makeInventoryRow(category, rec, typeIdHint = null, invIdxByRef) 
     if (idx >= 0) {
       const opt = document.createElement('option');
       opt.value = String(ids[idx]);
-      opt.textContent = names[idx];
+      // Safe: idx is a valid index into the parallel names array.
+      opt.textContent = /** @type {string} */ (names[idx]);
       opt.selected = true;
       sel.appendChild(opt);
       matched = true;

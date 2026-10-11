@@ -295,7 +295,8 @@ function invSubTabs(addBtnClass) {
   // Weapon-type tabs (Weapon, Shield, Bow, Ammo, Casting Tool)
   const types = getWeaponTypes();
   for (let i = 0; i < types.length; i++) {
-    const { typeId, name } = types[i];
+    // Safe: loop is bounded by types.length.
+    const { typeId, name } = /** @type {{typeId: number, name: string}} */ (types[i]);
     const tabName = 'weapon-' + typeId;
     const showCount = isCountVisible('weapons', typeId);
     const showDur = isDurabilityVisible('weapons', typeId);
@@ -393,7 +394,8 @@ function invSubTabs(addBtnClass) {
   const actionsDiv = el('div', { className: 'sub-tab-actions' });
   // Weapon-type add buttons (first one visible by default — matches active tab)
   for (let i = 0; i < types.length; i++) {
-    const { typeId, name } = types[i];
+    // Safe: loop is bounded by types.length.
+    const { typeId, name } = /** @type {{typeId: number, name: string}} */ (types[i]);
     const tabName = 'weapon-' + typeId;
     actionsDiv.appendChild(
       el(
@@ -489,7 +491,8 @@ function depSubTabs() {
   // Weapon-type tabs (Weapon, Shield, Bow, Ammo, Casting Tool)
   const types = getWeaponTypes();
   for (let i = 0; i < types.length; i++) {
-    const { typeId, name } = types[i];
+    // Safe: loop is bounded by types.length.
+    const { typeId, name } = /** @type {{typeId: number, name: string}} */ (types[i]);
     const tabName = 'weapon-' + typeId;
     tabsDiv.appendChild(tabButton(tabName, name, i === 0));
     // Types 1/2/3 (Weapon/Shield/Bow) use the decomposed layout (no count).
@@ -555,7 +558,8 @@ function depSubTabs() {
   const actionsDiv = el('div', { className: 'sub-tab-actions' });
   // Weapon-type add buttons (first one visible by default — matches active tab)
   for (let i = 0; i < types.length; i++) {
-    const { typeId, name } = types[i];
+    // Safe: loop is bounded by types.length.
+    const { typeId, name } = /** @type {{typeId: number, name: string}} */ (types[i]);
     const tabName = 'weapon-' + typeId;
     actionsDiv.appendChild(
       el(
@@ -640,14 +644,15 @@ function invCategoryTab(category, tablePrefix, hasMisc1, itemLabel, columnHeader
 
   // First column: item select (or base-weapon select for decomposed deposit)
   if (isDecomposed && weaponType != null) {
-    colWidths.push(SELECT_WIDTHS[`base-weapons-${weaponType}`] + 12);
+    colWidths.push((SELECT_WIDTHS[`base-weapons-${weaponType}`] ?? 0) + 12);
   } else {
     colWidths.push(selectWidthFor(category, weaponType ?? goodsType ?? null, isDeposit) + 12);
   }
 
   // Remaining columns
   for (let i = 0; i < columnHeaders.length; i++) {
-    const h = columnHeaders[i];
+    // Safe: loop is bounded by columnHeaders.length.
+    const h = /** @type {string | {text: string, tooltip?: string}} */ (columnHeaders[i]);
     const isLast = i === columnHeaders.length - 1;
     const text = typeof h === 'string' ? h : h.text;
     if (isLast && text === '') {
@@ -656,9 +661,9 @@ function invCategoryTab(category, tablePrefix, hasMisc1, itemLabel, columnHeader
     } else if (isDecomposed) {
       // Path → select, Level → select, DUR → input
       if (text === 'Path') {
-        colWidths.push(SELECT_WIDTHS.path + 12);
+        colWidths.push((SELECT_WIDTHS.path ?? 0) + 12);
       } else if (text === 'Level') {
-        colWidths.push(SELECT_WIDTHS.level + 12);
+        colWidths.push((SELECT_WIDTHS.level ?? 0) + 12);
       } else {
         colWidths.push(COL_MIN_WIDTH_INPUT);
       }
@@ -670,7 +675,8 @@ function invCategoryTab(category, tablePrefix, hasMisc1, itemLabel, columnHeader
 
   const ths = [el('th', { textContent: itemLabel, style: `min-width:${colWidths[0]}px` })];
   for (let i = 0; i < columnHeaders.length; i++) {
-    const h = columnHeaders[i];
+    // Safe: loop is bounded by columnHeaders.length.
+    const h = /** @type {string | {text: string, tooltip?: string}} */ (columnHeaders[i]);
     const mw = `min-width:${colWidths[i + 1]}px`;
     if (typeof h === 'string') {
       ths.push(el('th', { textContent: h, style: mw }));
@@ -1222,7 +1228,7 @@ export function buildPage() {
                   {},
                   el('th', {
                     textContent: 'Spell / Miracle',
-                    style: `min-width:${SELECT_WIDTHS.spells + 12}px`,
+                    style: `min-width:${(SELECT_WIDTHS.spells ?? 0) + 12}px`,
                   }),
                   el('th', {
                     textContent: 'Status',

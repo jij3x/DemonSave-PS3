@@ -82,16 +82,18 @@ for (const { typeId } of WEAPON_TYPES) {
   WEAPON_TYPE_DATA[typeId] = { ids: [], names: [] };
 }
 for (let i = 0; i < WEAPON_IDS.length; i++) {
-  const id = WEAPON_IDS[i];
+  // Safe: loop-bounded by WEAPON_IDS.length; WEAPON_NAMES is parallel.
+  const id = /** @type {number} */ (WEAPON_IDS[i]);
   try {
     const item = db.getItem('weapons', id);
     const typeId = item.type?.[0];
     const subTypeId = item.type?.[1];
     // Skip Experimental (sub_type 0) items in inventory dropdowns.
     if (subTypeId === 0) continue;
-    if (WEAPON_TYPE_DATA[typeId]) {
-      WEAPON_TYPE_DATA[typeId].ids.push(id);
-      WEAPON_TYPE_DATA[typeId].names.push(WEAPON_NAMES[i]);
+    const byType = WEAPON_TYPE_DATA[typeId];
+    if (byType) {
+      byType.ids.push(id);
+      byType.names.push(/** @type {string} */ (WEAPON_NAMES[i]));
     }
   } catch {
     // Unknown item — skip (can't classify)
@@ -113,16 +115,18 @@ for (const { typeId } of WEAPON_TYPES) {
   DEPOSIT_WEAPON_TYPE_DATA[typeId] = { ids: [], names: [] };
 }
 for (let i = 0; i < WEAPON_IDS.length; i++) {
-  const id = WEAPON_IDS[i];
+  // Safe: loop-bounded by WEAPON_IDS.length; WEAPON_NAMES is parallel.
+  const id = /** @type {number} */ (WEAPON_IDS[i]);
   try {
     const item = db.getItem('weapons', id);
     const typeId = item.type?.[0];
     const subTypeId = item.type?.[1];
     // Skip Experimental (sub_type 0) items in deposit dropdowns.
     if (subTypeId === 0) continue;
-    if (DEPOSIT_WEAPON_TYPE_DATA[typeId]) {
-      DEPOSIT_WEAPON_TYPE_DATA[typeId].ids.push(id);
-      DEPOSIT_WEAPON_TYPE_DATA[typeId].names.push(WEAPON_NAMES[i]);
+    const byType = DEPOSIT_WEAPON_TYPE_DATA[typeId];
+    if (byType) {
+      byType.ids.push(id);
+      byType.names.push(/** @type {string} */ (WEAPON_NAMES[i]));
     }
   } catch {
     // Unknown item — skip (can't classify)
@@ -162,13 +166,15 @@ for (const { typeId } of GOODS_TYPES) {
   GOODS_TYPE_DATA[typeId] = { ids: [], names: [] };
 }
 for (let i = 0; i < ITEM_IDS.length; i++) {
-  const id = ITEM_IDS[i];
+  // Safe: loop-bounded by ITEM_IDS.length; ITEM_NAMES is parallel.
+  const id = /** @type {number} */ (ITEM_IDS[i]);
   try {
     const item = db.getItem('goods', id);
     const typeId = item.type?.[0];
-    if (GOODS_TYPE_DATA[typeId]) {
-      GOODS_TYPE_DATA[typeId].ids.push(id);
-      GOODS_TYPE_DATA[typeId].names.push(ITEM_NAMES[i]);
+    const byType = GOODS_TYPE_DATA[typeId];
+    if (byType) {
+      byType.ids.push(id);
+      byType.names.push(/** @type {string} */ (ITEM_NAMES[i]));
     }
   } catch {
     // Unknown item — skip (can't classify)
@@ -191,7 +197,8 @@ function fillSelect(sel, ids, names) {
   for (let i = 0; i < names.length; i++) {
     const opt = document.createElement('option');
     opt.value = String(ids[i]);
-    opt.textContent = names[i];
+    // Safe: loop is bounded by names.length.
+    opt.textContent = /** @type {string} */ (names[i]);
     sel.appendChild(opt);
   }
 }
@@ -222,7 +229,8 @@ export function populateCombos() {
   for (let i = 0; i < WARPS.length; i++) {
     const opt = document.createElement('option');
     opt.value = String(i);
-    opt.textContent = WARPS[i].name;
+    // Safe: loop is bounded by WARPS.length.
+    opt.textContent = /** @type {{ name: string }} */ (WARPS[i]).name;
     warpSel.appendChild(opt);
   }
 }
@@ -401,7 +409,12 @@ const BASE_WEAPONS_BY_TYPE = { 1: [], 2: [], 3: [] };
   // base weapons with their names.
   for (const typeIdStr of Object.keys(BASE_WEAPONS_BY_TYPE)) {
     const typeId = Number(typeIdStr);
-    const { ids } = WEAPON_TYPE_DATA[typeId];
+    // Safe: WEAPON_TYPE_DATA is pre-populated for every weapon typeId.
+    const { ids } = /** @type {{ids: number[], names: string[]}} */ (WEAPON_TYPE_DATA[typeId]);
+    // Safe: typeId iterates BASE_WEAPONS_BY_TYPE's own keys.
+    const bases = /** @type {Array<{baseId: number, name: string}>} */ (
+      BASE_WEAPONS_BY_TYPE[typeId]
+    );
     const seen = new Set();
     for (const itemId of ids) {
       try {
@@ -413,7 +426,7 @@ const BASE_WEAPONS_BY_TYPE = { 1: [], 2: [], 3: [] };
         seen.add(baseId);
         // Skip base weapons not in rel-upgrades (invalid references).
         if (!hasBaseWeapon(baseId)) continue;
-        BASE_WEAPONS_BY_TYPE[typeId].push({ baseId, name: getBaseWeapon(baseId).name });
+        bases.push({ baseId, name: getBaseWeapon(baseId).name });
       } catch {
         // skip
       }
@@ -604,8 +617,13 @@ SELECT_WIDTHS.goods = namesToWidth(ITEM_NAMES);
 
 // Per weapon type (inventory + deposit variants)
 for (const { typeId } of WEAPON_TYPES) {
-  SELECT_WIDTHS[`weapons-${typeId}`] = namesToWidth(WEAPON_TYPE_DATA[typeId].names);
-  SELECT_WIDTHS[`weapons-${typeId}-deposit`] = namesToWidth(DEPOSIT_WEAPON_TYPE_DATA[typeId].names);
+  // Safe: the type-data maps are pre-populated for every WEAPON_TYPES id.
+  SELECT_WIDTHS[`weapons-${typeId}`] = namesToWidth(
+    /** @type {{names: string[]}} */ (WEAPON_TYPE_DATA[typeId]).names,
+  );
+  SELECT_WIDTHS[`weapons-${typeId}-deposit`] = namesToWidth(
+    /** @type {{names: string[]}} */ (DEPOSIT_WEAPON_TYPE_DATA[typeId]).names,
+  );
   SELECT_WIDTHS[`base-weapons-${typeId}`] = namesToWidth(
     BASE_WEAPONS_BY_TYPE[typeId]?.map((bw) => bw.name) ?? [],
   );
@@ -613,7 +631,9 @@ for (const { typeId } of WEAPON_TYPES) {
 
 // Per goods type
 for (const { typeId } of GOODS_TYPES) {
-  SELECT_WIDTHS[`goods-${typeId}`] = namesToWidth(GOODS_TYPE_DATA[typeId].names);
+  SELECT_WIDTHS[`goods-${typeId}`] = namesToWidth(
+    /** @type {{names: string[]}} */ (GOODS_TYPE_DATA[typeId]).names,
+  );
 }
 
 // Upgrade path / level widths (max across all paths)

@@ -198,7 +198,8 @@ function onDirtyChange() {
   if (state.slots.length === 0) return;
   // Only mark slot dirty if per-slot fields changed (not folder-level
   // toolbar fields like profileNum, accountId, or enc toggle).
-  state.slots[state.currentSlot].dirty = hasSlotChanges();
+  // Safe: currentSlot is kept in range whenever slots is non-empty.
+  /** @type {SlotEntry} */ (state.slots[state.currentSlot]).dirty = hasSlotChanges();
   updateSlotDirtyDot();
 }
 
@@ -238,7 +239,9 @@ function commitCurrentSlot() {
     );
     return false;
   }
-  state.slots[state.currentSlot].model = model;
+  // Safe: guarded by the slots.length check above plus the loaded-state
+  // invariant (currentSlot in range).
+  /** @type {SlotEntry} */ (state.slots[state.currentSlot]).model = model;
 
   // Collect folder-level SFO fields into app state (not slot model).
   // These are shared across all slots and passed separately to save functions.
@@ -278,7 +281,8 @@ function populateSlotDropdown() {
   for (let i = 0; i < state.slots.length; i++) {
     const opt = document.createElement('option');
     opt.value = String(i);
-    opt.textContent = String(state.slots[i].slot);
+    // Safe: loop is bounded by state.slots.length.
+    opt.textContent = String(/** @type {SlotEntry} */ (state.slots[i]).slot);
     sel.appendChild(opt);
   }
 
@@ -319,7 +323,7 @@ function renderSlot(index) {
   if (!commitCurrentSlot()) return; // abort slot switch on validation failure
   state.currentSlot = index;
 
-  const { model, display } = state.slots[index];
+  const { model, display } = /** @type {SlotEntry} */ (state.slots[index]);
   populateForm(model, display, { profileNumber: state.profileNumber, accountId: state.accountId });
 
   // Update dropdown to reflect active slot
@@ -1077,7 +1081,9 @@ function refreshAfterSave() {
     reloadSlotModels(state.slots, (msg) => setStatus(msg));
     // Re-render the current slot from the fresh model.
     state.loaded = false;
-    const { model, display } = state.slots[state.currentSlot];
+    // Safe: refreshAfterSave runs after a successful save with slots loaded
+    // (currentSlot in range).
+    const { model, display } = /** @type {SlotEntry} */ (state.slots[state.currentSlot]);
     populateForm(model, display, {
       profileNumber: state.profileNumber,
       accountId: state.accountId,
