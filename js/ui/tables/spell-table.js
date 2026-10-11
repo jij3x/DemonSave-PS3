@@ -65,7 +65,8 @@ export function makeSpellRow(sp, isExisting = true) {
     if (idx >= 0) {
       const opt = document.createElement('option');
       opt.value = String(ids[idx]);
-      opt.textContent = names[idx];
+      // Safe: idx is a valid index into the parallel names array.
+      opt.textContent = /** @type {string} */ (names[idx]);
       opt.selected = true;
       sel.appendChild(opt);
       matched = true;
@@ -96,7 +97,8 @@ export function makeSpellRow(sp, isExisting = true) {
   for (let i = 0; i < SPELL_STATUS_NAMES.length; i++) {
     const opt = document.createElement('option');
     opt.value = String(i);
-    opt.textContent = SPELL_STATUS_NAMES[i];
+    // Safe: loop is bounded by SPELL_STATUS_NAMES.length.
+    opt.textContent = /** @type {string} */ (SPELL_STATUS_NAMES[i]);
     if (i === (typeof sp.status === 'number' ? sp.status : 0)) opt.selected = true;
     statusSel.appendChild(opt);
   }

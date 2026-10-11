@@ -198,7 +198,8 @@ export function ensureSelectPopulated(sel) {
   for (let i = 0; i < names.length; i++) {
     const opt = document.createElement('option');
     opt.value = String(ids[i]);
-    opt.textContent = names[i];
+    // Safe: loop is bounded by names.length.
+    opt.textContent = /** @type {string} */ (names[i]);
     sel.appendChild(opt);
   }
 
@@ -497,11 +498,7 @@ function softDeleteRow(tr) {
         ? span.dataset.origId === _origItemId && span.dataset.roIdx1 === _origIdx1
         : span.dataset.origId === _origItemId;
       if (origMatches && span.dataset.id !== _origItemId) {
-        setEquipmentText(
-          eqId,
-          parseInt(_origItemId, 10),
-          /** @type {Record<string, string>} */ (EQ_CATEGORY)[eqId],
-        );
+        setEquipmentText(eqId, parseInt(_origItemId, 10), EQ_CATEGORY[eqId]);
       }
     }
   }

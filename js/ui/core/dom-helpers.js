@@ -13,7 +13,8 @@ import { COUNT_LIMITS } from './controls.js';
 
 /**
  * Map an equipment element id to the des-db category used for name lookup.
- * @type {Record<string, string>}
+ * Typed exactly (no index signature) so both literal and EQ_IDS-driven
+ * lookups are provably defined.
  */
 export const EQ_CATEGORY = {
   leftHand1: 'weapons',
@@ -37,7 +38,9 @@ export const EQ_CATEGORY = {
 
 /**
  * All equipment slot element IDs.  Shared across modules to avoid
- * duplicating the list.
+ * duplicating the list.  Typed as keys of EQ_CATEGORY so dynamic
+ * EQ_CATEGORY[eqId] lookups are total.
+ * @type {(keyof typeof EQ_CATEGORY)[]}
  */
 export const EQ_IDS = [
   'leftHand1',

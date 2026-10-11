@@ -182,7 +182,8 @@ export function makeDepositRow(category, rec, isExisting = true, typeIdHint = nu
     if (idx >= 0) {
       const opt = document.createElement('option');
       opt.value = String(ids[idx]);
-      opt.textContent = names[idx];
+      // Safe: idx is a valid index into the parallel names array.
+      opt.textContent = /** @type {string} */ (names[idx]);
       opt.selected = true;
       itemSel.appendChild(opt);
       matched = true;
