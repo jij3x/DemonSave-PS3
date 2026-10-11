@@ -89,7 +89,13 @@ const DES_PROFILE_OFFSET = 0x570;
  * @returns {number}
  */
 function readProfileNumber(rawSfo) {
-  return rawSfo[DES_PROFILE_OFFSET];
+  const v = rawSfo[DES_PROFILE_OFFSET];
+  if (v === undefined) {
+    throw new Error(
+      `PARAM.SFO too short to contain the DeS profile number (need offset 0x${DES_PROFILE_OFFSET.toString(16)}, have ${rawSfo.length} bytes)`,
+    );
+  }
+  return v;
 }
 
 /**
@@ -191,7 +197,8 @@ async function decryptFilesFromManager(manager, fileNames) {
   const encJobs = [];
   const missingIdx = new Set();
   for (let i = 0; i < fileNames.length; i++) {
-    const name = fileNames[i];
+    // Safe: loop is bounded by fileNames.length.
+    const name = /** @type {string} */ (fileNames[i]);
     const data = manager.files.get(name.toLowerCase());
     if (data) {
       encJobs.push({ op: 'decrypt', fileName: name, data, pfd });
@@ -204,7 +211,9 @@ async function decryptFilesFromManager(manager, fileNames) {
   return fileNames.map((name, i) =>
     missingIdx.has(i)
       ? { ok: false, error: new Error(`${name} not found in save`) }
-      : encResults[ri++],
+      : // Safe: encResults has one entry per non-missing fileName, consumed
+        // in order.
+        /** @type {CryptoResult} */ (encResults[ri++]),
   );
 }
 
@@ -266,7 +275,8 @@ function resolveRotational(files, variants) {
     if (!files.has(next.toLowerCase())) {
       // This variant's successor is absent → it should be the active file.
       // Only return it if it actually exists on disk.
-      if (files.has(variants[i].toLowerCase())) {
+      // Safe: i < variants.length in this loop.
+      if (files.has(/** @type {string} */ (variants[i]).toLowerCase())) {
         return variants[i];
       }
     }
@@ -388,8 +398,12 @@ export async function openSave(rawFiles, onProgress) {
   // Process each result: parse model, sanitize, build session.
   const slots = [];
   for (let i = 0; i < slotInfos.length; i++) {
-    const info = slotInfos[i];
-    const result = decryptResults[i];
+    // Safe: both arrays are loop-bounded; decryptResults is built 1:1 from
+    // slotInfos' primaryFile names.
+    const info = /** @type {{saveSlot: number, primaryFile: string, secondaryFile: string}} */ (
+      slotInfos[i]
+    );
+    const result = /** @type {CryptoResult} */ (decryptResults[i]);
 
     if (!result.ok) {
       // result.error is always set when ok=false (runCryptoJobs and the
@@ -478,7 +492,9 @@ export async function openSave(rawFiles, onProgress) {
  *   processedFiles maps lowercase filename → {name, bytes} of plaintext data.
  */
 async function decryptAndMergeSlots(slots, failed, manager, rawFiles, log) {
-  const firstSlot = slots[0];
+  // Safe: callers (writeSaveData / exportEncryptedSave) reject empty slots
+  // before invoking this helper.
+  const firstSlot = /** @type {SaveSlot} */ (slots[0]);
 
   // Build item list: slot primaries + failed slots + secondary file.
   const items = [];
@@ -528,7 +544,11 @@ async function decryptAndMergeSlots(slots, failed, manager, rawFiles, log) {
   // Build a map of decrypted results by fileName for easy lookup.
   const decryptByFileName = new Map();
   for (let i = 0; i < toDecrypt.length; i++) {
-    decryptByFileName.set(toDecrypt[i].fileName, decryptResults[i]);
+    // Safe: decryptResults is built 1:1 from toDecrypt's file names.
+    decryptByFileName.set(
+      /** @type {{fileName: string}} */ (toDecrypt[i]).fileName,
+      /** @type {CryptoResult} */ (decryptResults[i]),
+    );
   }
 
   // Process all items: merge models, build processedFiles map.
@@ -654,7 +674,8 @@ export async function writeSaveData(
     throw new Error('No save slots provided.');
   }
   const failed = Array.isArray(failedSlots) ? failedSlots : [];
-  const firstSlot = slots[0];
+  // Safe: empty slots were rejected above.
+  const firstSlot = /** @type {SaveSlot} */ (slots[0]);
   const { manager, rawFiles } = firstSlot.session;
 
   // 1. Patch SFO profile number + account ID (folder-level, done once).
@@ -697,8 +718,10 @@ export async function writeSaveData(
     if (backupNames.length > 0) {
       const backupResults = await decryptFilesFromManager(manager, backupNames);
       for (let i = 0; i < backupNames.length; i++) {
-        if (backupResults[i].ok) {
-          filesToWrite.set(backupNames[i], backupResults[i].result);
+        // Safe: backupResults is built 1:1 from backupNames; loop-bounded.
+        const res = /** @type {CryptoResult} */ (backupResults[i]);
+        if (res.ok) {
+          filesToWrite.set(/** @type {string} */ (backupNames[i]), res.result);
         }
       }
     }
@@ -764,7 +787,8 @@ export async function exportEncryptedSave(
     throw new Error('No save slots provided.');
   }
   const failed = Array.isArray(failedSlots) ? failedSlots : [];
-  const firstSlot = slots[0];
+  // Safe: empty slots were rejected above.
+  const firstSlot = /** @type {SaveSlot} */ (slots[0]);
   const { manager, rawFiles } = firstSlot.session;
 
   // 1. Patch SFO profile number + remove copy-protection + account ID.
@@ -824,8 +848,9 @@ export async function exportEncryptedSave(
     log(`Decrypting ${backupEncryptedNames.length} backup file(s)…`);
     const backupResults = await decryptFilesFromManager(manager, backupEncryptedNames);
     for (let i = 0; i < backupEncryptedNames.length; i++) {
-      const result = backupResults[i];
-      const name = backupEncryptedNames[i];
+      // Safe: backupResults is built 1:1 from backupEncryptedNames.
+      const result = /** @type {CryptoResult} */ (backupResults[i]);
+      const name = /** @type {string} */ (backupEncryptedNames[i]);
       if (result.ok) {
         // result.result is present when ok; the guard keeps the type sound.
         const bytes = result.result;
@@ -856,14 +881,15 @@ export async function exportEncryptedSave(
   // Build encrypt jobs (skip entries without data)
   const validJobs = [];
   for (let i = 0; i < encryptEntries.length; i++) {
-    const data = encryptData[i];
+    // Safe: encryptData/encryptFileNames are mapped 1:1 from encryptEntries.
+    const data = /** @type {Uint8Array} */ (encryptData[i]);
     if (!data) {
       log(`Warning: no data for ${encryptFileNames[i]}, skipping encryption`);
       continue;
     }
     validJobs.push({
       op: 'encrypt',
-      fileName: encryptFileNames[i],
+      fileName: /** @type {string} */ (encryptFileNames[i]),
       data,
       pfd,
       skipValidation: true,
@@ -876,13 +902,13 @@ export async function exportEncryptedSave(
   encryptedFiles.set('param.sfo', sfoBytes); // SFO is not encrypted, just hashed
 
   for (let i = 0; i < validJobs.length; i++) {
-    const result = encryptResults[i];
+    // Safe: encryptResults is built 1:1 from validJobs; loop-bounded.
+    const result = /** @type {CryptoResult} */ (encryptResults[i]);
+    const job = /** @type {CryptoJob} */ (validJobs[i]);
     if (!result.ok) {
-      throw new Error(
-        `Failed to encrypt ${validJobs[i].fileName}: ${result.error?.message ?? 'Unknown error'}`,
-      );
+      throw new Error(`Failed to encrypt ${job.fileName}: ${result.error?.message ?? 'Unknown error'}`);
     }
-    const lowerName = validJobs[i].fileName.toLowerCase();
+    const lowerName = job.fileName.toLowerCase();
     encryptedFiles.set(lowerName, result.result);
   }
 
@@ -973,7 +999,8 @@ export function reloadSlotModels(slots, onProgress) {
  */
 export async function updateSessionAfterWrite(slots, filesToWrite, encrypted) {
   if (slots.length === 0) return;
-  const { manager, rawFiles } = slots[0].session;
+  // Safe: empty slots returned above.
+  const { manager, rawFiles } = /** @type {SaveSlot} */ (slots[0]).session;
 
   // 1. Update encryption flags.
   manager.encrypted = encrypted;

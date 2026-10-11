@@ -6,6 +6,7 @@
 
 import * as O from './offsets.js';
 import {
+  rByte,
   rInt16BE,
   rInt32BE,
   rUInt16BE,
@@ -285,15 +286,16 @@ export function readSave(bytes) {
     const base = O.DEPOSIT_BASE + i * O.DEPOSIT_STRIDE;
     // Bounds-check each deposit entry read.
     assertBounds(bytes, base, O.DEPOSIT_STRIDE);
-    const type = bytes[base + 4];
+    const type = rByte(bytes, base + 4);
     if (type === 0xff) continue;
     if (type !== 0x00 && type !== 0x10 && type !== 0x20 && type !== 0x40) continue;
 
-    const itemId = (bytes[base + 5] << 16) | (bytes[base + 6] << 8) | bytes[base + 7];
+    const itemId =
+      (rByte(bytes, base + 5) << 16) | (rByte(bytes, base + 6) << 8) | rByte(bytes, base + 7);
     // Count is a 10-bit value: bits 0-7 in byte[base+12],
     // bits 8-9 in the high 2 bits of byte[base+13] (the flag byte).
-    const countLow = bytes[base + 12];
-    const rawFlagByte = bytes[base + 13];
+    const countLow = rByte(bytes, base + 12);
+    const rawFlagByte = rByte(bytes, base + 13);
     const count = (((rawFlagByte >> 6) & 0x03) << 8) | countLow;
 
     let category;
@@ -316,24 +318,24 @@ export function readSave(bytes) {
       category,
       itemId,
       count,
-      durability: (bytes[base + 18] << 8) | bytes[base + 19],
+      durability: (rByte(bytes, base + 18) << 8) | rByte(bytes, base + 19),
       // Preserve unknown fields for write-back fidelity
       unknown1:
-        ((bytes[base] << 24) |
-          (bytes[base + 1] << 16) |
-          (bytes[base + 2] << 8) |
-          bytes[base + 3]) >>>
+        ((rByte(bytes, base) << 24) |
+          (rByte(bytes, base + 1) << 16) |
+          (rByte(bytes, base + 2) << 8) |
+          rByte(bytes, base + 3)) >>>
         0,
       sortOrder:
-        ((bytes[base + 8] << 24) |
-          (bytes[base + 9] << 16) |
-          (bytes[base + 10] << 8) |
-          bytes[base + 11]) >>>
+        ((rByte(bytes, base + 8) << 24) |
+          (rByte(bytes, base + 9) << 16) |
+          (rByte(bytes, base + 10) << 8) |
+          rByte(bytes, base + 11)) >>>
         0,
       // flags[0] is the flag byte — strip the count high bits (bits 6-7)
       // so the writer gets a clean flag (0x21). The count high bits are
       // re-encoded by the writer from the model's `count` field.
-      flags: [bytes[base + 13] & 0x3f, ...bytes.subarray(base + 14, base + 20)],
+      flags: [rByte(bytes, base + 13) & 0x3f, ...bytes.subarray(base + 14, base + 20)],
     });
     depositFound++;
   }

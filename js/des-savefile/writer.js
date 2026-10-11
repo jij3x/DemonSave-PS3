@@ -26,6 +26,7 @@
 
 import * as O from './offsets.js';
 import {
+  rByte,
   rInt16BE,
   rUInt32BE,
   wInt8,
@@ -535,7 +536,8 @@ export function writeSaveInPlace(bytes, m, deletedSlots) {
   const oldSpellCount = rUInt32BE(bytes, O.SPELL_COUNT);
   wUInt32BE(bytes, O.SPELL_COUNT, m.spells.length);
   for (let i = 0; i < m.spells.length; i++) {
-    const sp = m.spells[i];
+    // Safe: loop is bounded by m.spells.length.
+    const sp = /** @type {import('./model.js').SpellRecord} */ (m.spells[i]);
     const b = O.SPELL_BASE + i * O.SPELL_STRIDE;
     // Bounds-check: ensure this spell record fits within the buffer
     if (b + O.SPELL_STRIDE > bytes.length) {
@@ -633,8 +635,11 @@ export function writeSaveInPlace(bytes, m, deletedSlots) {
       // non-zero values.  The high 2 bits (bits 6-7) are used for the deposit
       // count overflow (bits 8-9 of the 10-bit count).
       let flagLow = 0x21;
-      if (Array.isArray(rec.flags) && rec.flags[0] !== 0) {
-        flagLow = rec.flags[0] & 0x3f;
+      if (Array.isArray(rec.flags)) {
+        const f0 = rec.flags[0];
+        if (f0 !== undefined && f0 !== 0) {
+          flagLow = f0 & 0x3f;
+        }
       }
 
       // Deposit count is a 10-bit value: bits 0-7 in byte[b+12],
@@ -659,7 +664,10 @@ export function writeSaveInPlace(bytes, m, deletedSlots) {
         // Tier 2: flags[5..6] for legacy records that lack the named field.
         // This is preserved binary data, not user input — treat 0 as "no data".
         if (durability === undefined && Array.isArray(rec.flags) && rec.flags.length >= 7) {
-          const dur2 = ((rec.flags[5] & 0xff) << 8) | (rec.flags[6] & 0xff);
+          // Safe: length is checked to be at least 7, so indices 5 and 6 exist.
+          const dur2 =
+            ((/** @type {number} */ (rec.flags[5]) & 0xff) << 8) |
+            (/** @type {number} */ (rec.flags[6]) & 0xff);
           if (dur2) durability = dur2;
         }
         // No Tier 3 default — throw if still no value.
@@ -679,10 +687,12 @@ export function writeSaveInPlace(bytes, m, deletedSlots) {
       // Preserve pad bytes (flags[1..4]) from the original record instead
       // of hardcoding zeros. In observed saves these are always 0x00 for items,
       // but preserving them ensures write-back fidelity for any edge case.
-      bytes[b + 14] = Array.isArray(rec.flags) ? rec.flags[1] & 0xff : 0x00;
-      bytes[b + 15] = Array.isArray(rec.flags) ? rec.flags[2] & 0xff : 0x00;
-      bytes[b + 16] = Array.isArray(rec.flags) ? rec.flags[3] & 0xff : 0x00;
-      bytes[b + 17] = Array.isArray(rec.flags) ? rec.flags[4] & 0xff : 0x00;
+      // Short flags arrays read as undefined, which encodes identically to
+      // the 0x00 fallback used when flags is absent.
+      bytes[b + 14] = Array.isArray(rec.flags) ? (rec.flags[1] ?? 0) & 0xff : 0x00;
+      bytes[b + 15] = Array.isArray(rec.flags) ? (rec.flags[2] ?? 0) & 0xff : 0x00;
+      bytes[b + 16] = Array.isArray(rec.flags) ? (rec.flags[3] ?? 0) & 0xff : 0x00;
+      bytes[b + 17] = Array.isArray(rec.flags) ? (rec.flags[4] ?? 0) & 0xff : 0x00;
       wUInt16BE(bytes, b + 0x12, durability ?? 0);
       slot++;
     }
@@ -720,20 +730,20 @@ export function writeSaveInPlace(bytes, m, deletedSlots) {
   /* ---- Misc ---- */
   bytes[O.CLEAR_COUNT] = assertU8(m.clearCount) & 0xff;
 
-  bytes[O.ARCH_SEALED] = (bytes[O.ARCH_SEALED] & 0xbf) | (0x40 * (m.archSealed ? 0 : 1));
+  bytes[O.ARCH_SEALED] = (rByte(bytes, O.ARCH_SEALED) & 0xbf) | (0x40 * (m.archSealed ? 0 : 1));
 
   /* ---- NPC flags (read-modify-write bit masking) ---- */
-  bytes[O.SAGE_FREKE] = (bytes[O.SAGE_FREKE] & 0xfb) | (0x04 * (m.sageFreke.friendly ? 1 : 0));
-  bytes[O.SAGE_FREKE] = (bytes[O.SAGE_FREKE] & 0xf7) | (0x08 * (m.sageFreke.hostile ? 1 : 0));
-  bytes[O.SAGE_FREKE] = (bytes[O.SAGE_FREKE] & 0xef) | (0x10 * (m.sageFreke.dead ? 1 : 0));
+  bytes[O.SAGE_FREKE] = (rByte(bytes, O.SAGE_FREKE) & 0xfb) | (0x04 * (m.sageFreke.friendly ? 1 : 0));
+  bytes[O.SAGE_FREKE] = (rByte(bytes, O.SAGE_FREKE) & 0xf7) | (0x08 * (m.sageFreke.hostile ? 1 : 0));
+  bytes[O.SAGE_FREKE] = (rByte(bytes, O.SAGE_FREKE) & 0xef) | (0x10 * (m.sageFreke.dead ? 1 : 0));
 
-  bytes[O.THOMAS] = (bytes[O.THOMAS] & 0xbf) | (0x40 * (m.thomas.friendly ? 1 : 0));
-  bytes[O.THOMAS] = (bytes[O.THOMAS] & 0x7f) | (0x80 * (m.thomas.hostile ? 1 : 0));
-  bytes[O.THOMAS_DEAD] = (bytes[O.THOMAS_DEAD] & 0xfe) | (0x01 * (m.thomas.dead ? 1 : 0));
+  bytes[O.THOMAS] = (rByte(bytes, O.THOMAS) & 0xbf) | (0x40 * (m.thomas.friendly ? 1 : 0));
+  bytes[O.THOMAS] = (rByte(bytes, O.THOMAS) & 0x7f) | (0x80 * (m.thomas.hostile ? 1 : 0));
+  bytes[O.THOMAS_DEAD] = (rByte(bytes, O.THOMAS_DEAD) & 0xfe) | (0x01 * (m.thomas.dead ? 1 : 0));
 
-  bytes[O.BOLDWIN] = (bytes[O.BOLDWIN] & 0xfe) | (0x01 * (m.boldwin.friendly ? 1 : 0));
-  bytes[O.BOLDWIN] = (bytes[O.BOLDWIN] & 0xfd) | (0x02 * (m.boldwin.hostile ? 1 : 0));
-  bytes[O.BOLDWIN] = (bytes[O.BOLDWIN] & 0xfb) | (0x04 * (m.boldwin.dead ? 1 : 0));
+  bytes[O.BOLDWIN] = (rByte(bytes, O.BOLDWIN) & 0xfe) | (0x01 * (m.boldwin.friendly ? 1 : 0));
+  bytes[O.BOLDWIN] = (rByte(bytes, O.BOLDWIN) & 0xfd) | (0x02 * (m.boldwin.hostile ? 1 : 0));
+  bytes[O.BOLDWIN] = (rByte(bytes, O.BOLDWIN) & 0xfb) | (0x04 * (m.boldwin.dead ? 1 : 0));
 
   // Return the mutated buffer (same reference passed in).
   return bytes;
