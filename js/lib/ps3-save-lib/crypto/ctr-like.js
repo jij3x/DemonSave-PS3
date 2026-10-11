@@ -84,15 +84,44 @@ function resizeKey16(key) {
  * @param {number} length     number of bytes to process (multiple of 16)
  * @returns {Uint8Array} plaintext, length = `length`
  */
-export function ctrDecrypt(key, input, length) {
-  const k = resizeKey16(key);
+/**
+ * Shared precondition for ctrEncrypt/ctrDecrypt (exact inverses): compute
+ * the aligned block count, throwing when the input is too short. Both
+ * directions must keep identical precondition handling, so it lives here
+ * once instead of as a duplicated guard pair.
+ *
+ * @param {string} name    caller name for error messages
+ * @param {Uint8Array} input
+ * @param {number} length  number of bytes to process (multiple of 16)
+ * @returns {number} block count (0 = nothing to do)
+ */
+function numBlocksFor(name, input, length) {
   const numBlocks = Math.floor(length / 16);
-  if (numBlocks === 0) return new Uint8Array(0);
+  if (numBlocks === 0) return 0;
   if (input.length < numBlocks * 16) {
     throw new RangeError(
-      `ctrDecrypt: input (${input.length} bytes) shorter than aligned length (${numBlocks * 16} bytes)`,
+      `${name}: input (${input.length} bytes) shorter than aligned length (${numBlocks * 16} bytes)`,
     );
   }
+  return numBlocks;
+}
+
+/**
+ * Decrypt using the custom CTR-like transform.
+ *
+ * Creates the AES-ECB cipher once, batch-generates all keystream blocks in
+ * a single encrypt call, and batch-decrypts all ciphertext blocks in a
+ * single decrypt call.
+ *
+ * @param {Uint8Array} key    file key (will be resized to 16 bytes)
+ * @param {Uint8Array} input  ciphertext
+ * @param {number} length     number of bytes to process (multiple of 16)
+ * @returns {Uint8Array} plaintext, length = `length`
+ */
+export function ctrDecrypt(key, input, length) {
+  const k = resizeKey16(key);
+  const numBlocks = numBlocksFor('ctrDecrypt', input, length);
+  if (numBlocks === 0) return new Uint8Array(0);
 
   // Separate cipher objects for keystream-gen and data-decrypt
   // (noble v2 cipher objects are single-use per operation type)
@@ -130,13 +159,8 @@ export function ctrDecrypt(key, input, length) {
  */
 export function ctrEncrypt(key, input, length) {
   const k = resizeKey16(key);
-  const numBlocks = Math.floor(length / 16);
+  const numBlocks = numBlocksFor('ctrEncrypt', input, length);
   if (numBlocks === 0) return new Uint8Array(0);
-  if (input.length < numBlocks * 16) {
-    throw new RangeError(
-      `ctrEncrypt: input (${input.length} bytes) shorter than aligned length (${numBlocks * 16} bytes)`,
-    );
-  }
 
   // Separate cipher objects for keystream-gen and data-encrypt
   // (noble v2 cipher objects are single-use per operation type)
