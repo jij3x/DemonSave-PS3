@@ -30,6 +30,7 @@ export async function fuzz(data) {
   const folder = decodeFolderBlueprint(bytes);
   // bit6 of byte0 selects in-place write/export mode (covers the inPlace
   // branches in writeSaveData/exportEncryptedSave).
-  const inPlace = bytes.length >= 1 && (bytes[0] & 0x40) !== 0;
+  // Safe: guarded by the length check.
+  const inPlace = bytes.length >= 1 && ((bytes[0] ?? 0) & 0x40) !== 0;
   await assertEncExportStable(folder, inPlace);
 }

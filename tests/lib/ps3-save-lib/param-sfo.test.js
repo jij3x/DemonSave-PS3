@@ -15,7 +15,7 @@ import {
   removeCopyProtection,
   FMT,
 } from '../../../js/lib/ps3-save-lib/index.js';
-import { bad } from '../../helpers.js';
+import { bad , defined} from '../../helpers.js';
 
 /**
  * Build a minimal synthetic PARAM.SFO buffer for testing.
@@ -92,28 +92,28 @@ function buildSfo(entries) {
   // Index table
   for (let i = 0; i < numEntries; i++) {
     const off = 20 + i * 16;
-    dv.setUint16(off, keyOffsets[i], true); // key offset (LE)
+    dv.setUint16(off, defined(keyOffsets, i), true); // key offset (LE)
     // fmt is stored big-endian on disk → swap16
-    const fmtNative = entries[i].dataFmt;
+    const fmtNative = defined(entries, i).dataFmt;
     const fmtDisk = ((fmtNative & 0xff) << 8) | ((fmtNative >> 8) & 0xff);
     dv.setUint16(off + 2, fmtDisk, true);
     // data len (LE)
-    const dataLen = entries[i].dataFmt === FMT.INT32 ? 4 : entries[i].value.length + 1;
+    const dataLen = defined(entries, i).dataFmt === FMT.INT32 ? 4 : defined(entries, i).value.length + 1;
     dv.setUint32(off + 4, dataLen, true);
     // data max len (LE)
     dv.setUint32(off + 8, dataLen, true);
     // data offset (LE)
-    dv.setUint32(off + 12, dataOffsets[i], true);
+    dv.setUint32(off + 12, defined(dataOffsets, i), true);
   }
 
   // Key table
   for (let i = 0; i < keyData.length; i++) {
-    buf[keyTableStart + i] = keyData[i];
+    buf[keyTableStart + i] = defined(keyData, i);
   }
 
   // Data table
   for (let i = 0; i < dataData.length; i++) {
-    buf[dataTableStart + i] = dataData[i];
+    buf[dataTableStart + i] = defined(dataData, i);
   }
 
   return buf;
@@ -130,31 +130,31 @@ describe('parseParamSfo', () => {
     const parsed = parseParamSfo(sfo);
     expect(parsed.header.magic).toEqual(new Uint8Array([0x00, 0x50, 0x53, 0x46]));
     expect(parsed.tables).toHaveLength(1);
-    expect(parsed.tables[0].name).toBe('TITLE');
-    expect(parsed.tables[0].value).toBe('Demon');
-    expect(parsed.tables[0].dataFmt).toBe(FMT.UTF8);
+    expect(defined(parsed.tables, 0).name).toBe('TITLE');
+    expect(defined(parsed.tables, 0).value).toBe('Demon');
+    expect(defined(parsed.tables, 0).dataFmt).toBe(FMT.UTF8);
   });
 
   test('parses UTF-8 entries', () => {
     const sfo = buildSfo([{ name: 'SUB_TITLE', value: 'Hello', dataFmt: FMT.UTF8_S }]);
     const parsed = parseParamSfo(sfo);
-    expect(parsed.tables[0].name).toBe('SUB_TITLE');
-    expect(parsed.tables[0].value).toBe('Hello');
-    expect(parsed.tables[0].dataFmt).toBe(FMT.UTF8_S);
+    expect(defined(parsed.tables, 0).name).toBe('SUB_TITLE');
+    expect(defined(parsed.tables, 0).value).toBe('Hello');
+    expect(defined(parsed.tables, 0).dataFmt).toBe(FMT.UTF8_S);
   });
 
   test('parses UINT32 entries', () => {
     const sfo = buildSfo([{ name: 'ACCOUNT_ID', value: '12345', dataFmt: FMT.INT32 }]);
     const parsed = parseParamSfo(sfo);
-    expect(parsed.tables[0].name).toBe('ACCOUNT_ID');
-    expect(parsed.tables[0].value).toBe('12345');
-    expect(parsed.tables[0].dataFmt).toBe(FMT.INT32);
+    expect(defined(parsed.tables, 0).name).toBe('ACCOUNT_ID');
+    expect(defined(parsed.tables, 0).value).toBe('12345');
+    expect(defined(parsed.tables, 0).dataFmt).toBe(FMT.INT32);
   });
 
   test('handles unknown format (returns empty string)', () => {
     const sfo = buildSfo([{ name: 'WEIRD', value: 'test', dataFmt: 0x999 }]);
     const parsed = parseParamSfo(sfo);
-    expect(parsed.tables[0].value).toBe('');
+    expect(defined(parsed.tables, 0).value).toBe('');
   });
 
   test('parses multiple entries', () => {
@@ -165,7 +165,7 @@ describe('parseParamSfo', () => {
     ]);
     const parsed = parseParamSfo(sfo);
     expect(parsed.tables).toHaveLength(3);
-    expect(parsed.tables[2].name).toBe('SAVEDATA_DIRECTORY');
+    expect(defined(parsed.tables, 2).name).toBe('SAVEDATA_DIRECTORY');
   });
 });
 
@@ -360,7 +360,7 @@ describe('parseParamSfo: edge cases', () => {
     sfo[0x62] = 0x43;
     sfo[0x63] = 0x00;
     const parsed = parseParamSfo(sfo);
-    expect(parsed.tables[0].value).toBe('');
+    expect(defined(parsed.tables, 0).value).toBe('');
   });
 });
 

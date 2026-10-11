@@ -15,6 +15,7 @@ import {
   updateSessionAfterWrite,
 } from '../../js/des-savefile/save-api.js';
 import { readSave } from '../../js/des-savefile/reader.js';
+import { defined } from '../helpers.js';
 import { wInt32BE } from '../../js/lib/ps3-save-lib/index.js';
 import * as O from '../../js/des-savefile/offsets.js';
 import {
@@ -125,7 +126,7 @@ describe('exportEncryptedSave (PFD membership)', () => {
 
     // USER.DAT should still be parseable (encrypted + in PFD)
     // and assets should still be readable as plain bytes
-    expect(reopened[0].model).toBeDefined();
+    expect(defined(reopened, 0).model).toBeDefined();
   });
 
   test('backup USER.DAT variants are in PFD (encrypted)', async () => {
@@ -173,8 +174,8 @@ describe('writeSaveData (encrypted → decrypted)', () => {
     expect(encrypted).toBe(true);
 
     // Modify
-    slots[0].model.vit = 99;
-    slots[0].model.souls = 1;
+    defined(slots, 0).model.vit = 99;
+    defined(slots, 0).model.souls = 1;
 
     // Write — should produce decrypted output
     const {
@@ -211,10 +212,10 @@ describe('writeSaveData (encrypted → decrypted)', () => {
     wInt32BE(buf, O.VIT, 50);
     const rawFiles = makeUnencryptedSaveFiles(buf);
     const { slots: slots1, profileNumber: profile1 } = await openSave(rawFiles);
-    expect(slots1[0].session.encrypted).toBe(false);
+    expect(defined(slots1, 0).session.encrypted).toBe(false);
 
     // Step 2: Export encrypted
-    slots1[0].model.vit = 75;
+    defined(slots1, 0).model.vit = 75;
     const { filesToWrite: encFiles } = await exportEncryptedSave(slots1, [], profile1, '');
     expect(encFiles.has('PARAM.PFD')).toBe(true);
 
@@ -227,10 +228,10 @@ describe('writeSaveData (encrypted → decrypted)', () => {
     // Step 3: Open the encrypted save
     const { slots: slots2, profileNumber: profile2, encrypted: enc2 } = await openSave(encRawFiles);
     expect(enc2).toBe(true);
-    expect(slots2[0].model.vit).toBe(75);
+    expect(defined(slots2, 0).model.vit).toBe(75);
 
     // Step 4: Save decrypted — should produce plaintext, no PFD
-    slots2[0].model.vit = 80;
+    defined(slots2, 0).model.vit = 80;
     const {
       filesToWrite: decFiles,
       encrypted: decEnc,
@@ -257,10 +258,10 @@ describe('writeSaveData (encrypted → decrypted)', () => {
     let rawFiles = makeEncryptedSaveFiles(buf);
 
     const { slots: slots1, profileNumber: profile1 } = await openSave(rawFiles);
-    expect(slots1[0].model.vit).toBe(40);
+    expect(defined(slots1, 0).model.vit).toBe(40);
 
     // Step 2: Save as encrypted
-    slots1[0].model.vit = 60;
+    defined(slots1, 0).model.vit = 60;
     const { filesToWrite: encOut1 } = await exportEncryptedSave(slots1, [], profile1, '');
     expect(encOut1.has('PARAM.PFD')).toBe(true);
     expect(encOut1.has('PARAM.SFO')).toBe(true);
@@ -280,10 +281,10 @@ describe('writeSaveData (encrypted → decrypted)', () => {
     }
     const { slots: slots2, profileNumber: profile2, encrypted: enc2 } = await openSave(rawFiles);
     expect(enc2).toBe(true);
-    expect(slots2[0].model.vit).toBe(60);
+    expect(defined(slots2, 0).model.vit).toBe(60);
 
     // Step 4: Save as decrypted
-    slots2[0].model.vit = 70;
+    defined(slots2, 0).model.vit = 70;
     const { filesToWrite: decOut2, encrypted: decEnc2 } = await writeSaveData(
       slots2,
       [],
@@ -303,8 +304,8 @@ describe('writeSaveData (encrypted → decrypted)', () => {
     // Must successfully load with valid slot data
     expect(enc3).toBe(false);
     expect(slots3.length).toBeGreaterThan(0);
-    expect(slots3[0].model.vit).toBe(70);
-    expect(slots3[0].model.souls).toBe(5000);
+    expect(defined(slots3, 0).model.vit).toBe(70);
+    expect(defined(slots3, 0).model.souls).toBe(5000);
   });
 });
 
@@ -319,7 +320,7 @@ describe('updateSessionAfterWrite (session state sync)', () => {
     const rawFiles = makeEncryptedSaveFiles(buf);
 
     const { slots, profileNumber, accountId } = await openSave(rawFiles);
-    const { session } = slots[0];
+    const { session } = defined(slots, 0);
 
     // Before: session is encrypted with a valid PFD
     expect(session.encrypted).toBe(true);
@@ -353,7 +354,7 @@ describe('updateSessionAfterWrite (session state sync)', () => {
     const rawFiles = makeUnencryptedSaveFiles(buf);
 
     const { slots, profileNumber, accountId } = await openSave(rawFiles);
-    const { session } = slots[0];
+    const { session } = defined(slots, 0);
 
     // Before: session is unencrypted, no PFD
     expect(session.encrypted).toBe(false);
@@ -387,7 +388,7 @@ describe('updateSessionAfterWrite (session state sync)', () => {
 
     // Step 1: Open encrypted save
     const { slots, profileNumber } = await openSave(rawFiles);
-    expect(slots[0].session.encrypted).toBe(true);
+    expect(defined(slots, 0).session.encrypted).toBe(true);
 
     // Step 2: Overwrite as decrypted, sync session
     const { filesToWrite: decFiles } = await writeSaveData(
@@ -399,10 +400,10 @@ describe('updateSessionAfterWrite (session state sync)', () => {
       true,
     );
     await updateSessionAfterWrite(slots, decFiles, false);
-    expect(slots[0].session.encrypted).toBe(false);
+    expect(defined(slots, 0).session.encrypted).toBe(false);
 
     // Step 3: Overwrite back as encrypted, sync session
-    slots[0].model.vit = 55;
+    defined(slots, 0).model.vit = 55;
     const { filesToWrite: encFiles } = await exportEncryptedSave(
       slots,
       [],
@@ -412,10 +413,10 @@ describe('updateSessionAfterWrite (session state sync)', () => {
       true,
     );
     await updateSessionAfterWrite(slots, encFiles, true);
-    expect(slots[0].session.encrypted).toBe(true);
+    expect(defined(slots, 0).session.encrypted).toBe(true);
 
     // Step 4: The session should now work for another decrypted save
-    slots[0].model.vit = 65;
+    defined(slots, 0).model.vit = 65;
     const { filesToWrite: decFiles2 } = await writeSaveData(
       slots,
       [],
@@ -442,8 +443,8 @@ describe('openSave: decrypt-failure from encrypted save', () => {
     // Corrupt the encrypted USER.DAT so decryptFile fails
     // (flip some bytes in the ciphertext to break the hash validation)
     const userBytes = rawFiles.get('user.dat')?.bytes ?? new Uint8Array(0);
-    userBytes[0] ^= 0xff;
-    userBytes[1] ^= 0xaa;
+    userBytes[0] = defined(userBytes, 0) ^ 0xff;
+    userBytes[1] = defined(userBytes, 1) ^ 0xaa;
 
     // With only 1 slot and it failing to decrypt, openSave throws
     await expect(openSave(rawFiles)).rejects.toThrow('No valid save slots');
@@ -480,7 +481,7 @@ describe('writeSaveData: encrypted source with backup decrypt failure', () => {
 
     // Corrupt the backup 2USER.DAT so its decrypt fails during write
     const backupBytes = rawFiles.get('2user.dat')?.bytes ?? new Uint8Array(0);
-    backupBytes[0] ^= 0xff;
+    backupBytes[0] = defined(backupBytes, 0) ^ 0xff;
 
     const { slots, profileNumber, accountId } = await openSave(rawFiles);
     expect(slots).toHaveLength(1);
@@ -513,8 +514,8 @@ describe('decryptAndMergeSlots: corrupt secondary file (04USER.DAT)', () => {
     // The session stores a reference to the same Uint8Array, so mutating
     // rawFiles bytes is visible to decryptAndMergeSlots via manager.files.
     const secondaryBytes = rawFiles.get('04user.dat')?.bytes ?? new Uint8Array(0);
-    secondaryBytes[0] ^= 0xff;
-    secondaryBytes[1] ^= 0xaa;
+    secondaryBytes[0] = defined(secondaryBytes, 0) ^ 0xff;
+    secondaryBytes[1] = defined(secondaryBytes, 1) ^ 0xaa;
 
     // writeSaveData should still succeed — secondary decrypt failure is
     // logged and skipped, not thrown.
@@ -530,7 +531,7 @@ describe('decryptAndMergeSlots: corrupt secondary file (04USER.DAT)', () => {
 
     // Corrupt the secondary file after openSave
     const secondaryBytes = rawFiles.get('04user.dat')?.bytes ?? new Uint8Array(0);
-    secondaryBytes[0] ^= 0xff;
+    secondaryBytes[0] = defined(secondaryBytes, 0) ^ 0xff;
 
     // exportEncryptedSave exercises the same decryptAndMergeSlots path
     const { filesToWrite } = await exportEncryptedSave(slots, [], profileNumber, accountId);
@@ -549,7 +550,7 @@ describe('exportEncryptedSave: corrupt backup decrypt failure', () => {
     // Corrupt the backup 2USER.DAT after openSave so its decrypt fails
     // during the exportEncryptedSave backup-decrypt loop.
     const backupBytes = rawFiles.get('2user.dat')?.bytes ?? new Uint8Array(0);
-    backupBytes[0] ^= 0xff;
+    backupBytes[0] = defined(backupBytes, 0) ^ 0xff;
 
     // Export should still succeed (backup failure is logged, not thrown)
     const { filesToWrite } = await exportEncryptedSave(slots, [], profileNumber, accountId);
@@ -666,7 +667,7 @@ describe('save-api: updateSessionAfterWrite edge branches', () => {
     await updateSessionAfterWrite(slots, filesToWrite, false);
 
     // The new file should be added to rawFiles
-    expect(slots[0].session.rawFiles.has('newfile.dat')).toBe(true);
+    expect(defined(slots, 0).session.rawFiles.has('newfile.dat')).toBe(true);
   });
 });
 
@@ -811,16 +812,16 @@ describe('updateSessionAfterWrite: encrypted without PARAM.PFD', () => {
   test('missing PARAM.PFD leaves manager.pfd unchanged', async () => {
     const rawFiles = makeEncryptedSaveFiles(makeBlankSave());
     const { slots } = await openSave(rawFiles);
-    const before = slots[0].session.manager.pfd;
+    const before = defined(slots, 0).session.manager.pfd;
 
     // filesToWrite deliberately omits PARAM.PFD.
     const filesToWrite = new Map([['USER.DAT', new Uint8Array([1, 2, 3])]]);
     await updateSessionAfterWrite(slots, filesToWrite, true);
 
     // Flags are still set to encrypted...
-    expect(slots[0].session.encrypted).toBe(true);
-    expect(slots[0].session.manager.encrypted).toBe(true);
+    expect(defined(slots, 0).session.encrypted).toBe(true);
+    expect(defined(slots, 0).session.manager.encrypted).toBe(true);
     // ...but the PFD parse was skipped (no PARAM.PFD provided).
-    expect(slots[0].session.manager.pfd).toBe(before);
+    expect(defined(slots, 0).session.manager.pfd).toBe(before);
   });
 });

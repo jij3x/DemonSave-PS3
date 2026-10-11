@@ -258,7 +258,8 @@ console.log('Generating fuzz corpora in fuzz/corpus/ ...');
   // during validateParamPfdDetailed.
   const cyclic = cloneParamPfd(pfd3);
   cyclic.hashEntries = cyclic.hashEntries.map(() => 0n);
-  cyclic.entries[0].additionEntry = 0n;
+  // Safe: the realistic three-entry PFD always has entries[0].
+  /** @type {import('../js/lib/ps3-save-lib/param-pfd.js').PFDEntry} */ (cyclic.entries[0]).additionEntry = 0n;
   writeSeed(dir, 'cyclic-chain.pfd', getParamPfdCombinedData(cyclic));
 
   // Parse-rejection seeds (param-pfd.js header/table bounds guards). All

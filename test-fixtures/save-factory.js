@@ -21,6 +21,7 @@ import {
   validAllParamHashes,
   encryptFile,
 } from '../js/lib/ps3-save-lib/index.js';
+import { defined } from '../tests/helpers.js';
 
 /** Buffer size matching real DeS save files (262,144 bytes = 256 KB). */
 export const BUF_SIZE = 0x40000;
@@ -401,7 +402,7 @@ export function createPopulatedUserDat(slot) {
 
   wUInt32BE(buf, O.INV_COUNT, allItems.length);
   for (let i = 0; i < allItems.length; i++) {
-    const rec = allItems[i];
+    const rec = defined(allItems, i);
     const b = O.INV_TYPE_BASE + i * O.INV_STRIDE;
     wUInt32BE(buf, b + 0x00, rec.type);
     wUInt32BE(buf, b + 0x04, rec.itemId);
@@ -425,7 +426,7 @@ export function createPopulatedUserDat(slot) {
 
   wUInt32BE(buf, O.DEPOSIT_COUNT, m.deposit.length);
   for (let i = 0; i < m.deposit.length; i++) {
-    const rec = m.deposit[i];
+    const rec = defined(m.deposit, i);
     const b = O.DEPOSIT_BASE + i * O.DEPOSIT_STRIDE;
 
     let typeByte = 0;
@@ -453,7 +454,7 @@ export function createPopulatedUserDat(slot) {
     buf[b + 12] = rec.count & 0xff;
     // flags[0..6] → bytes b+13..b+19
     for (let j = 0; j < rec.flags.length; j++) {
-      buf[b + 13 + j] = rec.flags[j] & 0xff;
+      buf[b + 13 + j] = defined(rec.flags, j) & 0xff;
     }
   }
 
@@ -467,7 +468,7 @@ export function createPopulatedUserDat(slot) {
   // ---- Spells ----
   wUInt32BE(buf, O.SPELL_COUNT, m.spells.length);
   for (let i = 0; i < m.spells.length; i++) {
-    const sp = m.spells[i];
+    const sp = defined(m.spells, i);
     const b = O.SPELL_BASE + i * O.SPELL_STRIDE;
     wUInt32BE(buf, b + O.SPELL_STATUS_OFFSET, sp.status);
     wUInt32BE(buf, b + O.SPELL_ID_OFFSET, sp.itemId);
@@ -487,7 +488,7 @@ export function createPopulatedUserDat(slot) {
   // ---- Misc ----
   buf[O.CLEAR_COUNT] = m.clearCount & 0xff;
   // archSealed: bit 6 (0x40), inverted — sealed=true means bit is CLEAR
-  buf[O.ARCH_SEALED] = m.archSealed ? buf[O.ARCH_SEALED] & ~0x40 : buf[O.ARCH_SEALED] | 0x40;
+  buf[O.ARCH_SEALED] = m.archSealed ? defined(buf, O.ARCH_SEALED) & ~0x40 : defined(buf, O.ARCH_SEALED) | 0x40;
 
   // ---- NPC flags ----
   // sageFreke: bit2=friendly, bit3=hostile, bit4=dead
@@ -678,7 +679,7 @@ export function createRichSfo(profileNumber, accountIdHex) {
 
   // Index entries (data_fmt is stored big-endian on disk; the rest LE).
   for (let i = 0; i < entries.length; i++) {
-    const e = entries[i];
+    const e = defined(entries, i);
     const off = HEADER + i * 16;
     const dataLen = e.fmt === FMT_INT32 ? 4 : e.str === null ? 16 : (e.str?.length ?? 0);
     dv.setUint16(off, e.keyOff ?? 0, true);
@@ -983,8 +984,8 @@ function createRealisticUnencryptedFolder(slots, opts = {}) {
     const variants = getPrimaryVariants(slot);
     // Create variants 0 and 2 (skip variant 1) → variant 0 is active
     // because its successor (variant 1) is absent.
-    files.set(variants[0].toLowerCase(), { name: variants[0], bytes: userDat });
-    files.set(variants[2].toLowerCase(), { name: variants[2], bytes: new Uint8Array(userDat) });
+    files.set(defined(variants, 0).toLowerCase(), { name: variants[0], bytes: userDat });
+    files.set(defined(variants, 2).toLowerCase(), { name: variants[2], bytes: new Uint8Array(userDat) });
   }
 
   if (opts.assets) {
@@ -1019,9 +1020,9 @@ function createRealisticEncryptedFolder(slots, opts = {}) {
     const userDat = createPopulatedUserDat(slot);
     const variants = getPrimaryVariants(slot);
     // Create variants 0 and 2 (skip variant 1)
-    plaintext.set(variants[0].toLowerCase(), userDat);
-    plaintext.set(variants[2].toLowerCase(), new Uint8Array(userDat));
-    slotFileNames.push(variants[0], variants[2]);
+    plaintext.set(defined(variants, 0).toLowerCase(), userDat);
+    plaintext.set(defined(variants, 2).toLowerCase(), new Uint8Array(userDat));
+    slotFileNames.push(defined(variants, 0), defined(variants, 2));
   }
 
   // Build PFD file list
@@ -1029,7 +1030,9 @@ function createRealisticEncryptedFolder(slots, opts = {}) {
   fileList.push({ name: 'PARAM.SFO', size: sfo.length });
   fileList.push({ name: '04USER.DAT', size: secondary.length });
   for (const name of slotFileNames) {
-    fileList.push({ name, size: plaintext.get(name.toLowerCase()).length });
+    const bytes = plaintext.get(name.toLowerCase());
+    if (!bytes) throw new Error(`factory bug: no plaintext for ${name}`);
+    fileList.push({ name, size: bytes.length });
   }
 
   // Create PFD

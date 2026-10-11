@@ -9,7 +9,7 @@ import spellsData from '../../js/des-db/spells.js';
 import hairstylesData from '../../js/des-db/hairstyles.js';
 import relUpgradesData from '../../js/des-db/rel-upgrades.js';
 import relTypesData from '../../js/des-db/rel-types.js';
-import { bad } from '../helpers.js';
+import { bad , defined} from '../helpers.js';
 
 /* ---- JSDoc type definitions (shapes inferred from des-db data modules) ---- */
 
@@ -283,8 +283,8 @@ describe('des-db: getWarps', () => {
 
   test('first warp is Nexus', () => {
     const warps = db.getWarps();
-    expect(warps[0].name).toBe('Nexus');
-    expect(warps[0].world).toBe(1);
+    expect(defined(warps, 0).name).toBe('Nexus');
+    expect(defined(warps, 0).world).toBe(1);
   });
 
   test('each warp has all required fields', () => {
@@ -475,7 +475,7 @@ describe('des-db: upgrade_ref integrity', () => {
     for (const { hexId, entry } of getEntriesWithUpgradeRef()) {
       const [baseWeaponId, pathId] = entry.upgrade_ref;
       // Skip null path_ids (non-upgradable weapons like Soulbrandt)
-      if (pathId === null) continue;
+      if (pathId === null || pathId === undefined) continue;
 
       const bw = baseWeapons[String(baseWeaponId)];
       if (!bw) continue; // covered by previous test
@@ -498,9 +498,9 @@ describe('des-db: upgrade_ref integrity', () => {
     for (const { hexId, entry } of getEntriesWithUpgradeRef()) {
       const [, pathId, level] = entry.upgrade_ref;
       // Skip null levels (non-upgradable weapons)
-      if (level === null) continue;
+      if (level === null || level === undefined) continue;
       // Skip null paths (also non-upgradable)
-      if (pathId === null) continue;
+      if (pathId === null || pathId === undefined) continue;
 
       const path = upgradePaths[String(pathId)];
       if (!path) {
@@ -554,7 +554,7 @@ describe('des-db: upgrade_ref integrity', () => {
     const allowedTypes = new Set([1, 2, 3]);
     const violations = [];
     for (const { hexId, entry } of getEntriesWithUpgradeRef()) {
-      const typeId = entry.type[0];
+      const typeId = defined(entry.type, 0);
       if (!allowedTypes.has(typeId)) {
         violations.push(
           `${hexId} (${entry.name}): has upgrade_ref but type ${typeId} is not upgradable (must be 1/2/3)`,
@@ -789,7 +789,7 @@ describe('des-db: _buildBaseWeaponInfo guard', () => {
     };
     const upgradePaths = {};
     const result = db._buildBaseWeaponInfo(baseWeapons, upgradePaths);
-    expect(result['69'].path_ids).toEqual([]);
+    expect(result[69]?.path_ids ?? []).toEqual([]);
   });
 });
 

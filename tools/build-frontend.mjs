@@ -155,7 +155,8 @@ function traceGraph(entry) {
     for (const line of content.split(/\r?\n/)) {
       if (!/^\s*(?:import|export)\b/.test(line)) continue; // skip comments/other lines
       for (const m of line.matchAll(/["'](\.{1,2}\/[^"']+)["']/g)) {
-        const target = posix.normalize(posix.join(dir, m[1]));
+        // Safe: m is a full match of the outer capture group pattern.
+        const target = posix.normalize(posix.join(dir, /** @type {string} */ (m[1])));
         if (!seen.has(target)) queue.push(target);
       }
     }
@@ -193,7 +194,8 @@ if (existsSync(join(ROOT, 'node_modules', fflateRel))) {
     for (const line of content.split(/\r?\n/)) {
       if (!/^\s*(?:import|export)\b/.test(line)) continue;
       for (const m of line.matchAll(/["'](\.{1,2}\/[^"']+)["']/g)) {
-        const target = posix.normalize(posix.join(dir, m[1]));
+        // Safe: m is a full match of the outer capture group pattern.
+        const target = posix.normalize(posix.join(dir, /** @type {string} */ (m[1])));
         if (!vendorFiles.has(target)) {
           broken.push(`${rel} imports "${m[1]}" -> ${target} (not in dist/vendor/)`);
         }

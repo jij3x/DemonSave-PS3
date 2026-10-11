@@ -305,6 +305,13 @@ describe('CTR-like edge cases', () => {
     const fakeData = /** @type {Uint8Array} */ (/** @type {unknown} */ ({ length: hugeSize }));
     expect(() => ctrEncrypt(key, fakeData, hugeSize)).toThrow(/sanity limit/);
   });
+
+  test('throws on input shorter than the aligned length', () => {
+    const key = new Uint8Array(16).fill(0xaa);
+    const short = new Uint8Array(16);
+    expect(() => ctrEncrypt(key, short, 32)).toThrow(/shorter than aligned length/);
+    expect(() => ctrDecrypt(key, short, 32)).toThrow(/shorter than aligned length/);
+  });
 });
 
 /* ========================================================================

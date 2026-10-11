@@ -12,6 +12,7 @@
 
 import { jest } from '@jest/globals';
 import { TextEncoder } from 'node:util';
+import { defined } from '../helpers.js';
 
 /** Browser window with the (optional) Chromium File System Access pickers the tests mock. */
 const w = /** @type {Window & {
@@ -613,9 +614,9 @@ describe('pickZipFile', () => {
 
     await pickZipFile('out.zip');
     const args = /** @type {{ types: Array<{ accept: Record<string, string[]> }> }} */ (
-      w.showSaveFilePicker.mock.calls[0][0]
+      defined(w.showSaveFilePicker.mock.calls[0], 0)
     );
-    expect(args.types[0].accept).toEqual({ 'application/zip': ['.zip'] });
+    expect(defined(args.types, 0).accept).toEqual({ 'application/zip': ['.zip'] });
 
     delete w.showSaveFilePicker;
   });
@@ -660,7 +661,7 @@ describe('writeZipToHandle', () => {
 
     expect(written).toHaveLength(1);
     // Verify the written data is a valid ZIP (PK\x03\x04 signature)
-    const zipBytes = written[0];
+    const zipBytes = defined(written, 0);
     expect(zipBytes[0]).toBe(0x50); // 'P'
     expect(zipBytes[1]).toBe(0x4b); // 'K'
     expect(zipBytes[2]).toBe(0x03);

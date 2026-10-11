@@ -8,6 +8,7 @@
 export {};
 
 import { jest } from '@jest/globals';
+import { defined } from '../helpers.js';
 
 const {
   $,
@@ -31,7 +32,7 @@ const { formatUnknownItem } = await import('../../js/ui/core/item-helpers.js');
 const { COUNT_LIMITS } = await import('../../js/ui/core/controls.js');
 
 const WEAPON_IDS = db.getItemIdsByCategory('weapons');
-const VALID_WEAPON_ID = WEAPON_IDS[0]; // Dagger (10000)
+const VALID_WEAPON_ID = defined(WEAPON_IDS, 0); // Dagger (10000)
 
 describe('dom-helpers', () => {
   beforeEach(() => {

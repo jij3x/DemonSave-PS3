@@ -3,7 +3,7 @@
  */
 
 import { sanitizeModel, mergeModel } from '../../js/des-savefile/model.js';
-import { setBad } from '../helpers.js';
+import { setBad , defined} from '../helpers.js';
 
 // Helper: create a full model (as reader.readSave would produce)
 /** @returns {import('../../js/des-savefile/model.js').FullModel} */
@@ -144,7 +144,7 @@ describe('sanitizeModel', () => {
       const { model: sanitized } = sanitizeModel(full);
 
       const category = /** @type {'weapons'|'armor'|'rings'|'goods'} */ (cat);
-      const item = sanitized[category][index];
+      const item = defined(sanitized[category], index);
       expect(item._ref).toBe(expectedRef);
       expect(item.misc1).toBe(expectedMisc1);
       expect(item.durability).toBe(expectedDurability);
@@ -156,7 +156,7 @@ describe('sanitizeModel', () => {
 
       // misc1 round-trip: sanitize → merge preserves the value
       const merged = mergeModel(full, sanitized);
-      expect(merged[category][index].misc1).toBe(expectedMisc1);
+      expect(defined(merged[category], index).misc1).toBe(expectedMisc1);
     },
   );
 
@@ -165,19 +165,19 @@ describe('sanitizeModel', () => {
     const { model: sanitized } = sanitizeModel(full);
 
     // Change misc1 on an armor item and a ring
-    sanitized.armor[0].misc1 = 0x07dc; // gauntlet sortId
-    sanitized.rings[0].misc1 = 0x05;
+    defined(sanitized.armor, 0).misc1 = 0x07dc; // gauntlet sortId
+    Object.assign(defined(sanitized.rings, 0), { misc1: 0x05 });
 
     const merged = mergeModel(full, sanitized);
-    expect(merged.armor[0].misc1).toBe(0x07dc);
-    expect(merged.rings[0].misc1).toBe(0x05);
+    expect(defined(merged.armor, 0).misc1).toBe(0x07dc);
+    expect(defined(merged.rings, 0).misc1).toBe(0x05);
   });
 
   test('deposit items carry binary fields (no _ref)', () => {
     const full = makeFullModel();
     const { model: sanitized } = sanitizeModel(full);
 
-    const d0 = sanitized.deposit[0];
+    const d0 = defined(sanitized.deposit, 0);
     expect(d0.category).toBe('weapons');
     expect(d0.itemId).toBe(0x10000002);
     expect(d0.count).toBe(1);
@@ -209,8 +209,8 @@ describe('sanitizeModel', () => {
     const { model: sanitized } = sanitizeModel(full);
 
     expect(sanitized.spells.length).toBe(1);
-    expect(sanitized.spells[0].itemId).toBe(0x10000007);
-    expect(sanitized.spells[0].status).toBe(2);
+    expect(defined(sanitized.spells, 0).itemId).toBe(0x10000007);
+    expect(defined(sanitized.spells, 0).status).toBe(2);
   });
 
   // NPC flag mutation on the sanitized model must NOT corrupt the original
@@ -243,7 +243,7 @@ describe('mergeModel', () => {
     const { model: sanitized } = sanitizeModel(full);
     const merged = mergeModel(full, sanitized);
 
-    const w = merged.weapons[0];
+    const w = defined(merged.weapons, 0);
     expect(w._slot).toBe(0);
     expect(w.idx1).toBe(10);
     expect(w.idx2).toBe(0);
@@ -267,7 +267,7 @@ describe('mergeModel', () => {
     });
 
     const merged = mergeModel(full, sanitized);
-    const newW = merged.weapons[merged.weapons.length - 1];
+    const newW = defined(merged.weapons, merged.weapons.length - 1);
     expect(newW.itemId).toBe(0x10000020);
     expect(newW.misc2).toBe(0x01000000); // user-provided
     expect(newW._slot).toBeUndefined(); // new item — no physical slot
@@ -278,7 +278,7 @@ describe('mergeModel', () => {
     const { model: sanitized } = sanitizeModel(full);
     const merged = mergeModel(full, sanitized);
 
-    const d0 = merged.deposit[0];
+    const d0 = defined(merged.deposit, 0);
     expect(d0.unknown1).toBe(0);
     expect(d0.sortOrder).toBe(0x00010000);
     expect(d0.flags).toEqual([0x21, 0, 0, 0, 0, 0x01, 0x2c]);
@@ -300,7 +300,7 @@ describe('mergeModel', () => {
     );
 
     const merged = mergeModel(full, sanitized);
-    const newD = merged.deposit[merged.deposit.length - 1];
+    const newD = defined(merged.deposit, merged.deposit.length - 1);
     expect(newD.unknown1).toBe(0);
     expect(newD.sortOrder).toBe(0);
     // Structural defaults only — flag byte 0x21, no durability packed
@@ -324,17 +324,17 @@ describe('mergeModel', () => {
 
     // Modify some values in the sanitized model
     sanitized.vit = 99;
-    sanitized.weapons[0].count = 5;
-    sanitized.deposit[0].count = 10;
+    Object.assign(defined(sanitized.weapons, 0), { count: 5 });
+    Object.assign(defined(sanitized.deposit, 0), { count: 10 });
     sanitized.souls = 500000;
 
     const merged = mergeModel(full, sanitized);
 
     expect(merged.vit).toBe(99);
-    expect(merged.weapons[0].count).toBe(5);
-    expect(merged.weapons[0]._slot).toBe(0); // binary internal preserved
-    expect(merged.deposit[0].count).toBe(10);
-    expect(merged.deposit[0].flags).toEqual([0x21, 0, 0, 0, 0, 0x01, 0x2c]);
+    expect(defined(merged.weapons, 0).count).toBe(5);
+    expect(defined(merged.weapons, 0)._slot).toBe(0); // binary internal preserved
+    expect(defined(merged.deposit, 0).count).toBe(10);
+    expect(defined(merged.deposit, 0).flags).toEqual([0x21, 0, 0, 0, 0, 0x01, 0x2c]);
     expect(merged.souls).toBe(500000);
   });
 
@@ -427,19 +427,19 @@ describe('sanitizeModel: branch coverage', () => {
 
   test('sanitizes deposit items without flags array', () => {
     const full = makeFullModel();
-    full.deposit[0].flags = /** @type {any} */ (undefined);
+    Object.assign(defined(full.deposit, 0), { flags: /** @type {any} */ (undefined) });
     setBad(full.deposit[1], 'flags', 'not-an-array');
     const { model: sanitized } = sanitizeModel(full);
     // Should get default flags array
-    expect(sanitized.deposit[0].flags).toEqual([0, 0, 0, 0, 0, 0, 0]);
-    expect(sanitized.deposit[1].flags).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(defined(sanitized.deposit, 0).flags).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(defined(sanitized.deposit, 1).flags).toEqual([0, 0, 0, 0, 0, 0, 0]);
   });
 
   test('deposit durability defaults to 0 when undefined', () => {
     const full = makeFullModel();
-    full.deposit[0].durability = undefined;
+    Object.assign(defined(full.deposit, 0), { durability: undefined });
     const { model: sanitized } = sanitizeModel(full);
-    expect(sanitized.deposit[0].durability).toBe(0);
+    expect(defined(sanitized.deposit, 0).durability).toBe(0);
   });
 });
 
@@ -489,7 +489,7 @@ describe('mergeModel: branch coverage', () => {
     {
       label: 'invalid _ref',
       make: (/** @type {import('../../js/des-savefile/model.js').SanitizedModel} */ sanitized) => {
-        sanitized.weapons[0]._ref = 'inv:999'; // slot doesn't exist in original
+        defined(sanitized.weapons, 0)._ref = 'inv:999'; // slot doesn't exist in original
         return 0;
       },
     },
@@ -498,7 +498,7 @@ describe('mergeModel: branch coverage', () => {
     const { model: sanitized } = sanitizeModel(full);
     const idx = make(sanitized);
     const merged = mergeModel(full, sanitized);
-    expect(merged.weapons[idx]._slot).toBeUndefined();
+    expect(defined(merged.weapons, idx)._slot).toBeUndefined();
   });
 
   test('deposit merge with unknown1 present (no defaults)', () => {

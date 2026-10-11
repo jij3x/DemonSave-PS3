@@ -63,6 +63,7 @@ import {
   getDirectoryName,
   getTitleId,
   getAccountId,
+  rByte,
 } from '../js/lib/ps3-save-lib/index.js';
 import {
   SECURE_ID,
@@ -856,18 +857,18 @@ export function assertCryptoRoundTrip(plaintext) {
  */
 function decodeFileList(bytes) {
   if (bytes.length < 1) return null;
-  const n = bytes[0] & 0x0f;
+  const n = rByte(bytes, 0) & 0x0f;
   if (n === 0) return null;
   const list = [];
   const seen = new Set();
   let p = 1;
   for (let i = 0; i < n; i++) {
     if (p + 1 >= bytes.length) break;
-    const nameLen = bytes[p] & 0x1f;
+    const nameLen = rByte(bytes, p) & 0x1f;
     p++;
     let raw = '';
     for (let j = 0; j < nameLen && p < bytes.length; j++) {
-      raw += String.fromCharCode((bytes[p] % 26) + 65);
+      raw += String.fromCharCode((rByte(bytes, p) % 26) + 65);
       p++;
     }
     let name = raw.length > 0 ? raw : `F${i}`;
@@ -880,7 +881,11 @@ function decodeFileList(bytes) {
     seen.add(unique);
     if (p + 4 > bytes.length) break;
     const sizeRaw =
-      ((bytes[p] << 24) | (bytes[p + 1] << 16) | (bytes[p + 2] << 8) | bytes[p + 3]) >>> 0;
+      ((rByte(bytes, p) << 24) |
+        (rByte(bytes, p + 1) << 16) |
+        (rByte(bytes, p + 2) << 8) |
+        rByte(bytes, p + 3)) >>>
+      0;
     p += 4;
     list.push({ name: unique, size: Math.max(1, sizeRaw & 0xfff) });
   }
@@ -1231,7 +1236,7 @@ const SF_API_ACCT = 'aabbccdd11223344aabbccdd11223344';
  * @returns {Map<string, {name: string, bytes: Uint8Array}>}
  */
 export function decodeFolderBlueprint(data) {
-  const sel = data.length >= 1 ? data[0] : 0;
+  const sel = data.length >= 1 ? rByte(data, 0) : 0;
   const mode = sel & 0x07;
   const encrypted = (sel & 0x80) !== 0;
   const baseOpts = { profileNumber: 42, realisticSfo: true, accountId: SF_API_ACCT };
@@ -1255,8 +1260,10 @@ export function decodeFolderBlueprint(data) {
       // three exist and the successor-absent rule finds no match → fallback.
       const folder = createUnencryptedSaveFolder([1], baseOpts);
       const variants = getPrimaryVariants(1);
-      folder.set(variants[1].toLowerCase(), {
-        name: variants[1],
+      // Safe: getPrimaryVariants always returns exactly 3 variants.
+      const stale = /** @type {string} */ (variants[1]);
+      folder.set(stale.toLowerCase(), {
+        name: stale,
         bytes: createStaleUserDat(),
       });
       return folder;
@@ -1275,7 +1282,8 @@ export function decodeFolderBlueprint(data) {
       // Honors the encrypted bit so an encrypted folder also exercises the
       // decrypt-failure → failedSlot path (runCryptoJobs catch + !result.ok).
       const folder = build([1, 2]);
-      const active1 = getPrimaryVariants(1)[0];
+      // Safe: getPrimaryVariants always returns exactly 3 variants.
+      const active1 = /** @type {string} */ (getPrimaryVariants(1)[0]);
       folder.set(active1.toLowerCase(), { name: active1, bytes: createStaleUserDat() });
       return folder;
     }

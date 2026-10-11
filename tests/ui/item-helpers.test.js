@@ -16,7 +16,7 @@ import {
   updateSelectTooltip,
 } from '../../js/ui/core/item-helpers.js';
 import * as db from '../../js/des-db/index.js';
-import { bad } from '../helpers.js';
+import { bad, defined } from '../helpers.js';
 
 const WEAPON_IDS = db.getItemIdsByCategory('weapons');
 const ARMOR_IDS = db.getItemIdsByCategory('armor');
@@ -89,15 +89,15 @@ describe('item-helpers', () => {
     });
 
     test('returns 0 for rings', () => {
-      expect(lookupMaxDurability('rings', RING_IDS[0])).toBe(0);
+      expect(lookupMaxDurability('rings', defined(RING_IDS, 0))).toBe(0);
     });
 
     test('returns 0 for goods', () => {
-      expect(lookupMaxDurability('goods', GOODS_IDS[0])).toBe(0);
+      expect(lookupMaxDurability('goods', defined(GOODS_IDS, 0))).toBe(0);
     });
 
     test('returns 0 for spells', () => {
-      expect(lookupMaxDurability(bad('spells'), SPELL_IDS[0])).toBe(0);
+      expect(lookupMaxDurability(bad('spells'), defined(SPELL_IDS, 0))).toBe(0);
     });
 
     test('returns 200 for unknown weapon ID (catch fallback)', () => {

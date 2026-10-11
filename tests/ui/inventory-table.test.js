@@ -10,6 +10,7 @@ import {
   collectInventory,
 } from '../../js/ui/tables/inventory-table.js';
 import { getCategoryData } from '../../js/ui/core/controls.js';
+import { defined } from '../helpers.js';
 
 const IDS = {
   weapon: 10000, // Dagger (type 1)
@@ -141,8 +142,10 @@ describe('inventory-table', () => {
 
     test('unknown item id renders an Unknown option', () => {
       const tr = makeInventoryRow('rings', { itemId: 0x10ffff, _ref: 'r', misc1: 0, count: 1 });
-      const opt = /** @type {HTMLSelectElement} */ (tr.querySelector('.inv-name'))
-        .selectedOptions[0];
+      const opt = defined(
+        /** @type {HTMLSelectElement} */ (tr.querySelector('.inv-name')).selectedOptions,
+        0,
+      );
       expect(opt.textContent).toMatch(/Unknown \(0x/);
     });
 
@@ -286,7 +289,7 @@ describe('inventory-table', () => {
           count: 1,
         }),
       );
-      const [rec] = collectInventory('armor');
+      const rec = defined(collectInventory('armor'), 0);
       expect(rec.itemId).toBe(IDS.armor);
       expect(rec.misc1).toBe(0x0102);
       expect(rec.misc2).toBe(4);
@@ -302,7 +305,7 @@ describe('inventory-table', () => {
       tbody.appendChild(
         makeInventoryRow('rings', { itemId: IDS.ring, _ref: 'r', misc1: 9, misc2: 2, count: 1 }),
       );
-      const [rec] = collectInventory('rings');
+      const rec = defined(collectInventory('rings'), 0);
       expect(rec.itemId).toBe(IDS.ring);
       expect(rec.misc1).toBe(9);
     });
@@ -315,7 +318,7 @@ describe('inventory-table', () => {
       tbody.appendChild(
         makeInventoryRow('goods', { itemId: IDS.good, _ref: 'r', misc1: 3, misc2: 0, count: 5 }),
       );
-      const [rec] = collectInventory('goods');
+      const rec = defined(collectInventory('goods'), 0);
       expect(rec.itemId).toBe(IDS.good);
       expect(rec.misc1).toBe(3);
       expect(rec.count).toBe(5);
@@ -370,7 +373,7 @@ describe('inventory-table', () => {
       tr.appendChild(sel);
       tr.dataset.misc2 = '0';
       tbody.appendChild(tr);
-      const [rec] = collectInventory('rings');
+      const rec = defined(collectInventory('rings'), 0);
       expect(rec.misc1).toBe(0);
     });
 
@@ -389,7 +392,7 @@ describe('inventory-table', () => {
       tr.appendChild(sel);
       tr.dataset.misc2 = '0';
       tbody.appendChild(tr);
-      const [rec] = collectInventory('armor');
+      const rec = defined(collectInventory('armor'), 0);
       expect(rec.itemId).toBe(0);
     });
   });

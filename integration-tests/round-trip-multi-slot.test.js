@@ -10,6 +10,7 @@ import * as O from '../js/des-savefile/offsets.js';
 import { createUnencryptedSaveFolder, getExpectedModel } from '../test-fixtures/save-factory.js';
 import { createTmpSandbox } from './tmp-sandbox.js';
 import { assertModelsMatch } from '../test-fixtures/model-diff.js';
+import { defined } from '../tests/helpers.js';
 
 describe('round-trip: multi-slot persistence', () => {
   /** @type {ReturnType<typeof createTmpSandbox>} */
@@ -91,8 +92,8 @@ describe('round-trip: multi-slot persistence', () => {
     const { slots } = opened;
 
     expect(slots).toHaveLength(1);
-    expect(slots[0].slot).toBe(4);
-    assertModelsMatch(slots[0].model, getExpectedModel(4));
+    expect(defined(slots, 0).slot).toBe(4);
+    assertModelsMatch(defined(slots, 0).model, getExpectedModel(4));
   });
 
   test('loads non-contiguous slots (1 and 3)', async () => {
@@ -119,8 +120,8 @@ describe('round-trip: multi-slot persistence', () => {
     slot1.model.vit = 99;
     slot1.model.souls = 777777;
     slot1.model.name = 'Modified';
-    slot1.model.weapons[0].itemId = 0x0badf00d;
-    slot1.model.spells[0].status = 0;
+    Object.assign(defined(slot1.model.weapons, 0), { itemId: 0x0badf00d });
+    Object.assign(defined(slot1.model.spells, 0), { status: 0 });
 
     // Leave slot 2 unchanged
 
@@ -133,8 +134,8 @@ describe('round-trip: multi-slot persistence', () => {
     expect(s1.model.vit).toBe(99);
     expect(s1.model.souls).toBe(777777);
     expect(s1.model.name).toBe('Modified');
-    expect(s1.model.weapons[0].itemId).toBe(0x0badf00d);
-    expect(s1.model.spells[0].status).toBe(0);
+    expect(defined(s1.model.weapons, 0).itemId).toBe(0x0badf00d);
+    expect(defined(s1.model.spells, 0).status).toBe(0);
 
     // Slot 2: original factory values unchanged
     assertModelsMatch(s2.model, getExpectedModel(2));
@@ -174,14 +175,14 @@ describe('round-trip: multi-slot persistence', () => {
     const opened = await setupAndOpen(rawFiles);
 
     // Inventory: slot 1 weapon count, slot 2 weapon durability
-    getSlot(opened.slots, 1).model.weapons[0].count = 77;
-    getSlot(opened.slots, 2).model.weapons[0].durability = 1;
+    defined(getSlot(opened.slots, 1).model.weapons, 0).count = 77;
+    defined(getSlot(opened.slots, 2).model.weapons, 0).durability = 1;
     // Deposit: distinct counts per slot
-    getSlot(opened.slots, 1).model.deposit[0].count = 33;
-    getSlot(opened.slots, 2).model.deposit[0].count = 66;
+    defined(getSlot(opened.slots, 1).model.deposit, 0).count = 33;
+    defined(getSlot(opened.slots, 2).model.deposit, 0).count = 66;
     // Spells: distinct status per slot
-    getSlot(opened.slots, 1).model.spells[0].status = 0;
-    getSlot(opened.slots, 2).model.spells[0].status = 3;
+    defined(getSlot(opened.slots, 1).model.spells, 0).status = 0;
+    defined(getSlot(opened.slots, 2).model.spells, 0).status = 3;
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber, opened.accountId);
 
@@ -189,16 +190,16 @@ describe('round-trip: multi-slot persistence', () => {
     const s2 = getSlot(slots, 2);
 
     // Inventory
-    expect(s1.model.weapons[0].count).toBe(77);
-    expect(s2.model.weapons[0].durability).toBe(1);
+    expect(defined(s1.model.weapons, 0).count).toBe(77);
+    expect(defined(s2.model.weapons, 0).durability).toBe(1);
     // Slot 2's weapon count should be original factory value
-    expect(s2.model.weapons[0].count).toBe(getExpectedModel(2).weapons[0].count);
+    expect(defined(s2.model.weapons, 0).count).toBe(defined(getExpectedModel(2).weapons, 0).count);
     // Deposit
-    expect(s1.model.deposit[0].count).toBe(33);
-    expect(s2.model.deposit[0].count).toBe(66);
+    expect(defined(s1.model.deposit, 0).count).toBe(33);
+    expect(defined(s2.model.deposit, 0).count).toBe(66);
     // Spells
-    expect(s1.model.spells[0].status).toBe(0);
-    expect(s2.model.spells[0].status).toBe(3);
+    expect(defined(s1.model.spells, 0).status).toBe(0);
+    expect(defined(s2.model.spells, 0).status).toBe(3);
   });
 
   // -------------------------------------------------------------------

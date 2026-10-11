@@ -76,6 +76,7 @@ const FIELD_R = 0.585;
 const ORB_R = 0.165;
 
 // Rune marks at the four cardinal points, sitting on the ring band.
+/** @type {[number, number][]} */
 const RUNES = [
   [0, -(RING_IN + RING_OUT) / 2], // N (top)
   [(RING_IN + RING_OUT) / 2, 0], // E (right)
@@ -94,7 +95,7 @@ const BLADE_HW0 = 0.046;
 /**
  * @param {number} p
  * @param {number} q
- * @returns {number[]}
+ * @returns {[number, number, number]}
  */
 function drawSword(p, q) {
   let R = 0,
@@ -176,7 +177,7 @@ function drawSword(p, q) {
  * @param {number} du
  * @param {number} dv
  * @param {number} theta
- * @returns {number[]}
+ * @returns {[number, number, number]}
  */
 function drawTiltedSword(du, dv, theta) {
   const s = Math.sin(theta);
@@ -205,7 +206,7 @@ function squircleCover(u, v) {
 /**
  * @param {number} u
  * @param {number} v
- * @returns {number[]}
+ * @returns {[number, number, number, number]}
  */
 function sample(u, v) {
   const cover = squircleCover(u, v);
@@ -384,11 +385,13 @@ function boxDownscale(src, srcSize, dstSize) {
       const y1 = Math.floor((y + 1) * ratio);
       for (let yy = y0; yy < y1; yy++) {
         for (let xx = x0; xx < x1; xx++) {
+          // Safe: i + 3 < src.length by construction (xx < srcSize,
+          // yy < srcSize, 4 bytes per pixel).
           const i = (yy * srcSize + xx) * 4;
-          R += src[i];
-          G += src[i + 1];
-          B += src[i + 2];
-          A += src[i + 3];
+          R += /** @type {number} */ (src[i]);
+          G += /** @type {number} */ (src[i + 1]);
+          B += /** @type {number} */ (src[i + 2]);
+          A += /** @type {number} */ (src[i + 3]);
           cnt++;
         }
       }
@@ -419,7 +422,11 @@ const CRC_TABLE = (() => {
  */
 function crc32(buf) {
   let c = 0xffffffff;
-  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  // Safe: CRC_TABLE is fully populated for 0-255 and buf[i] is
+  // loop-bounded.
+  for (let i = 0; i < buf.length; i++) {
+    c = /** @type {number} */ (CRC_TABLE[(c ^ /** @type {number} */ (buf[i])) & 0xff]) ^ (c >>> 8);
+  }
   return (c ^ 0xffffffff) >>> 0;
 }
 
@@ -554,16 +561,16 @@ function main() {
     { type: 'ic09', png: png512 }, // 512×512
   ]);
 
-  const writes = [
+  const writes = /** @type {[string, Uint8Array][]} */ ([
     ['icon.png', png512],
     ['128x128@2x.png', png256],
     ['128x128.png', png128],
     ['32x32.png', png32],
     ['icon.ico', ico],
     ['icon.icns', icns],
-  ];
+  ]);
   for (const item of writes) {
-    const name = String(item[0]);
+    const name = item[0];
     const data = item[1];
     const p = join(ICONS_DIR, name);
     writeFileSync(p, data);

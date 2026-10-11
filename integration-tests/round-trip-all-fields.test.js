@@ -13,6 +13,7 @@ import { getSfoAccountId } from '../js/lib/ps3-save-lib/index.js';
 import { createUnencryptedSaveFolder, getExpectedModel } from '../test-fixtures/save-factory.js';
 import { createTmpSandbox } from './tmp-sandbox.js';
 import { assertModelsMatch, extractComparableModel } from '../test-fixtures/model-diff.js';
+import { defined } from '../tests/helpers.js';
 
 describe('round-trip: all fields (unencrypted, single slot)', () => {
   /** @type {ReturnType<typeof createTmpSandbox>} */
@@ -57,10 +58,10 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
 
   test('initial openSave reads all factory values correctly', () => {
     const expected = getExpectedModel(1);
-    assertModelsMatch(extractComparableModel(opened.slots[0].session.fullModel), expected);
+    assertModelsMatch(extractComparableModel(defined(opened.slots, 0).session.fullModel), expected);
 
     // Verify equipment pointers are read into the full model
-    const fm = opened.slots[0].session.fullModel;
+    const fm = defined(opened.slots, 0).session.fullModel;
     expect(fm.leftHand1Ptr).toBe(expected.leftHand1Ptr);
     expect(fm.rightHand1Ptr).toBe(expected.rightHand1Ptr);
     expect(fm.boltsPtr).toBe(0xffffffff); // empty slot
@@ -68,7 +69,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
     expect(fm.quickSlot5Ptr).toBe(expected.quickSlot5Ptr);
 
     // Verify display data has equipment pointer fields (structurally separated)
-    const display = opened.slots[0].display;
+    const display = defined(opened.slots, 0).display;
     if (!display) throw new Error('expected display data to be present');
     expect(display.equipmentPointers.leftHand1).toBe(expected.leftHand1Ptr);
     expect(display.equipmentPointers.rightHand1).toBe(expected.rightHand1Ptr);
@@ -76,11 +77,11 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
     expect(display.equipmentPointers.quickSlot5).toBe(expected.quickSlot5Ptr);
 
     // Verify display.invIdxByRef maps inventory refs to idx1
-    const m = opened.slots[0].model;
-    expect(display.invIdxByRef.get(m.weapons[0]._ref)).toBe(0);
-    expect(display.invIdxByRef.get(m.weapons[1]._ref)).toBe(1);
-    expect(display.invIdxByRef.get(m.armor[0]._ref)).toBe(2);
-    expect(display.invIdxByRef.get(m.goods[2]._ref)).toBe(6);
+    const m = defined(opened.slots, 0).model;
+    expect(display.invIdxByRef.get(defined(m.weapons, 0)._ref)).toBe(0);
+    expect(display.invIdxByRef.get(defined(m.weapons, 1)._ref)).toBe(1);
+    expect(display.invIdxByRef.get(defined(m.armor, 0)._ref)).toBe(2);
+    expect(display.invIdxByRef.get(defined(m.goods, 2)._ref)).toBe(6);
   });
 
   test('initial openSave reads profileNumber and accountId from SFO', () => {
@@ -93,7 +94,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
   // -------------------------------------------------------------------
 
   test('stat at U32 boundary (0xFFFFFFFF) round-trips', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     model.souls = 0xffffffff;
     model.soulMem = 0xffffffff;
 
@@ -103,7 +104,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
       souls: 0xffffffff,
       soulMem: 0xffffffff,
     };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected);
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected);
   });
 
   // -------------------------------------------------------------------
@@ -111,31 +112,31 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
   // -------------------------------------------------------------------
 
   test('character name round-trip (16-char maximum)', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     model.name = 'ABCDEFGHIJKLMNOP';
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
     const expected = { ...getExpectedModel(1), name: 'ABCDEFGHIJKLMNOP' };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected);
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected);
   });
 
   test('character name round-trip (CJK character)', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     // U+3042 (Hiragana あ) — above Latin1 range, tests UTF-16 support
     model.name = 'あ';
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
     const expected = { ...getExpectedModel(1), name: 'あ' };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected);
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected);
   });
 
   test('empty character name round-trip', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     model.name = '';
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
     const expected = { ...getExpectedModel(1), name: '' };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected);
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected);
   });
 
   // -------------------------------------------------------------------
@@ -143,7 +144,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
   // -------------------------------------------------------------------
 
   test('all equipment IDs round-trip', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     model.leftHand1 = 0xdead0001;
     model.rightHand1 = 0xdead0002;
     model.leftHand2 = 0xdead0003;
@@ -185,11 +186,11 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
       quickSlot4: 0xdead0011,
       quickSlot5: 0xdead0012,
     };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected);
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected);
   });
 
   test('clearing equipment to 0xFFFFFFFF round-trips', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     model.leftHand1 = 0xffffffff;
     model.rightHand1 = 0xffffffff;
     model.helmet = 0xffffffff;
@@ -203,7 +204,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
       helmet: 0xffffffff,
       ring1: 0xffffffff,
     };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected);
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected);
   });
 
   // -------------------------------------------------------------------
@@ -211,73 +212,73 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
   // -------------------------------------------------------------------
 
   test('weapon inventory items round-trip (all sub-fields)', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     // Modify existing weapon items
-    model.weapons[0].itemId = 0x00099999;
-    model.weapons[0].count = 99;
-    model.weapons[0].misc1 = 0x10ff;
-    model.weapons[0].misc2 = 0x02000000;
-    model.weapons[0].durability = 1;
-    model.weapons[1].durability = 0;
+    Object.assign(defined(model.weapons, 0), { itemId: 0x00099999 });
+    Object.assign(defined(model.weapons, 0), { count: 99 });
+    Object.assign(defined(model.weapons, 0), { misc1: 0x10ff });
+    Object.assign(defined(model.weapons, 0), { misc2: 0x02000000 });
+    Object.assign(defined(model.weapons, 0), { durability: 1 });
+    Object.assign(defined(model.weapons, 1), { durability: 0 });
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
     const expected = { ...getExpectedModel(1) };
     expected.weapons[0] = {
-      ...expected.weapons[0],
+      ...defined(expected.weapons, 0),
       itemId: 0x00099999,
       count: 99,
       misc1: 0x10ff,
       misc2: 0x02000000,
       durability: 1,
     };
-    expected.weapons[1] = { ...expected.weapons[1], durability: 0 };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected);
+    expected.weapons[1] = { ...defined(expected.weapons, 1), durability: 0 };
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected);
   });
 
   test('armor inventory items round-trip', async () => {
-    const model = opened.slots[0].model;
-    model.armor[0].itemId = 0x00aaaaaa;
-    model.armor[0].count = 5;
-    model.armor[0].durability = 42;
+    const model = defined(opened.slots, 0).model;
+    Object.assign(defined(model.armor, 0), { itemId: 0x00aaaaaa });
+    Object.assign(defined(model.armor, 0), { count: 5 });
+    Object.assign(defined(model.armor, 0), { durability: 42 });
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
     const expected = { ...getExpectedModel(1) };
     expected.armor[0] = {
-      ...expected.armor[0],
+      ...defined(expected.armor, 0),
       itemId: 0x00aaaaaa,
       count: 5,
       durability: 42,
     };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected);
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected);
   });
 
   test('ring inventory items round-trip', async () => {
-    const model = opened.slots[0].model;
-    model.rings[0].itemId = 0x00bbbbbb;
-    model.rings[0].count = 3;
+    const model = defined(opened.slots, 0).model;
+    Object.assign(defined(model.rings, 0), { itemId: 0x00bbbbbb });
+    Object.assign(defined(model.rings, 0), { count: 3 });
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
     const expected = { ...getExpectedModel(1) };
-    expected.rings[0] = { ...expected.rings[0], itemId: 0x00bbbbbb, count: 3 };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected);
+    expected.rings[0] = { ...defined(expected.rings, 0), itemId: 0x00bbbbbb, count: 3 };
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected);
   });
 
   test('goods inventory items round-trip', async () => {
-    const model = opened.slots[0].model;
-    model.goods[0].count = 1;
-    model.goods[1].count = 99;
-    model.goods[2].itemId = 0x00cccccc;
+    const model = defined(opened.slots, 0).model;
+    Object.assign(defined(model.goods, 0), { count: 1 });
+    Object.assign(defined(model.goods, 1), { count: 99 });
+    Object.assign(defined(model.goods, 2), { itemId: 0x00cccccc });
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
     const expected = { ...getExpectedModel(1) };
-    expected.goods[0] = { ...expected.goods[0], count: 1 };
-    expected.goods[1] = { ...expected.goods[1], count: 99 };
-    expected.goods[2] = { ...expected.goods[2], itemId: 0x00cccccc };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected);
+    expected.goods[0] = { ...defined(expected.goods, 0), count: 1 };
+    expected.goods[1] = { ...defined(expected.goods, 1), count: 99 };
+    expected.goods[2] = { ...defined(expected.goods, 2), itemId: 0x00cccccc };
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected);
   });
 
   test('adding a new inventory item round-trips', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     // Add a new weapon (no _ref → treated as new by mergeModel).
     // idx1/idx2 are NOT provided — the writer assigns them (= first available
     // empty slot number, matching the game's idx1 == slot invariant).
@@ -292,7 +293,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
     // The new item should appear (at some position in the array)
-    const newWeapon = slots[0].model.weapons.find((w) => w.itemId === 0x00055555);
+    const newWeapon = defined(slots, 0).model.weapons.find((w) => w.itemId === 0x00055555);
     expect(newWeapon).toBeDefined();
     if (!newWeapon) throw new Error('expected new weapon to be present');
     expect(newWeapon.count).toBe(7);
@@ -300,7 +301,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
   });
 
   test('new inventory item gets idx1/idx2 assigned by writer (first empty slot)', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     // Factory items occupy slots 0–6 (2 weapons + 1 armor + 1 ring + 3 goods).
     // New items go into the first available empty slots, so idx1 = 7 and 8
     // (= slot number, matching the game's idx1 == slot invariant).
@@ -327,7 +328,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
 
     // Find the two new items in the re-read full model.
     // The slot.session.fullModel has the full model with idx1/idx2.
-    const fullModel = slots[0].session.fullModel;
+    const fullModel = defined(slots, 0).session.fullModel;
     const w1 = fullModel.weapons.find((w) => w.itemId === 0x00077777);
     const w2 = fullModel.weapons.find((w) => w.itemId === 0x00088888);
 
@@ -348,12 +349,12 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
     // This test verifies idx1/idx2 at the full-model level (not sanitized).
     // Factory weapons have idx1=[0,1], idx2=[0,1].
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
-    const fullModel = slots[0].session.fullModel;
+    const fullModel = defined(slots, 0).session.fullModel;
 
-    expect(fullModel.weapons[0].idx1).toBe(0);
-    expect(fullModel.weapons[0].idx2).toBe(0);
-    expect(fullModel.weapons[1].idx1).toBe(1);
-    expect(fullModel.weapons[1].idx2).toBe(1);
+    expect(defined(fullModel.weapons, 0).idx1).toBe(0);
+    expect(defined(fullModel.weapons, 0).idx2).toBe(0);
+    expect(defined(fullModel.weapons, 1).idx1).toBe(1);
+    expect(defined(fullModel.weapons, 1).idx2).toBe(1);
 
     // Verify equipment pointers survived the round-trip on disk
     const expected = getExpectedModel(1);
@@ -364,13 +365,13 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
   });
 
   test('idx1/idx2 preserved when modifying other fields on existing items', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     // Modify every UI-visible field on weapons[0]
-    model.weapons[0].itemId = 0x00099999;
-    model.weapons[0].count = 99;
-    model.weapons[0].misc1 = 0x10ff;
-    model.weapons[0].misc2 = 0x02000000;
-    model.weapons[0].durability = 1;
+    Object.assign(defined(model.weapons, 0), { itemId: 0x00099999 });
+    Object.assign(defined(model.weapons, 0), { count: 99 });
+    Object.assign(defined(model.weapons, 0), { misc1: 0x10ff });
+    Object.assign(defined(model.weapons, 0), { misc2: 0x02000000 });
+    Object.assign(defined(model.weapons, 0), { durability: 1 });
 
     // Tamper with ro_idx1/ro_idx2 — these read-only display fields should
     // NOT affect the actual idx1/idx2 written to disk. The writer gets
@@ -385,32 +386,32 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
     // Verify at the full-model level that idx1/idx2 are unchanged
     // (i.e. they match the original values, NOT the tampered ro_ values)
-    const fullModel = slots[0].session.fullModel;
-    expect(fullModel.weapons[0].idx1).toBe(0);
-    expect(fullModel.weapons[0].idx2).toBe(0);
-    expect(fullModel.weapons[1].idx1).toBe(1);
-    expect(fullModel.weapons[1].idx2).toBe(1);
+    const fullModel = defined(slots, 0).session.fullModel;
+    expect(defined(fullModel.weapons, 0).idx1).toBe(0);
+    expect(defined(fullModel.weapons, 0).idx2).toBe(0);
+    expect(defined(fullModel.weapons, 1).idx1).toBe(1);
+    expect(defined(fullModel.weapons, 1).idx2).toBe(1);
   });
 
   test('deleting an inventory item round-trips', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     // Remove the second weapon
-    model.weapons = [model.weapons[0]];
+    model.weapons = [defined(model.weapons, 0)];
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
-    expect(slots[0].model.weapons).toHaveLength(1);
+    expect(defined(slots, 0).model.weapons).toHaveLength(1);
   });
 
   test("deleting an item preserves remaining items' idx1/idx2", async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     // Remove the second weapon
-    model.weapons = [model.weapons[0]];
+    model.weapons = [defined(model.weapons, 0)];
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
     // Verify at the full-model level that the remaining weapon's idx1/idx2 are unchanged
-    const fullModel = slots[0].session.fullModel;
-    expect(fullModel.weapons[0].idx1).toBe(0);
-    expect(fullModel.weapons[0].idx2).toBe(0);
+    const fullModel = defined(slots, 0).session.fullModel;
+    expect(defined(fullModel.weapons, 0).idx1).toBe(0);
+    expect(defined(fullModel.weapons, 0).idx2).toBe(0);
   });
 
   // -------------------------------------------------------------------
@@ -418,19 +419,19 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
   // -------------------------------------------------------------------
 
   test('deposit weapon round-trip (all sub-fields)', async () => {
-    const model = opened.slots[0].model;
-    model.deposit[0].itemId = 0xff0001;
-    model.deposit[0].count = 50;
-    model.deposit[0].durability = 250;
-    model.deposit[0].unknown1 = 0x00000003;
-    model.deposit[0].sortOrder = (0x10ff << 16) | 10;
+    const model = defined(opened.slots, 0).model;
+    Object.assign(defined(model.deposit, 0), { itemId: 0xff0001 });
+    Object.assign(defined(model.deposit, 0), { count: 50 });
+    Object.assign(defined(model.deposit, 0), { durability: 250 });
+    Object.assign(defined(model.deposit, 0), { unknown1: 0x00000003 });
+    Object.assign(defined(model.deposit, 0), { sortOrder: (0x10ff << 16) | 10 });
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
     const expected = { ...getExpectedModel(1) };
     // When durability changes, flags[5..6] must also be updated to match
     // (writer writes durability to the same bytes as flags[5..6]).
     expected.deposit[0] = {
-      ...expected.deposit[0],
+      ...defined(expected.deposit, 0),
       itemId: 0xff0001,
       count: 50,
       durability: 250,
@@ -438,66 +439,66 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
       sortOrder: (0x10ff << 16) | 10,
       flags: [0x21, 0x00, 0x00, 0x00, 0x00, (250 >> 8) & 0xff, 250 & 0xff],
     };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected);
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected);
   });
 
   test('deposit armor round-trip', async () => {
-    const model = opened.slots[0].model;
-    model.deposit[1].itemId = 0xff0002;
-    model.deposit[1].count = 10;
-    model.deposit[1].durability = 99;
+    const model = defined(opened.slots, 0).model;
+    Object.assign(defined(model.deposit, 1), { itemId: 0xff0002 });
+    Object.assign(defined(model.deposit, 1), { count: 10 });
+    Object.assign(defined(model.deposit, 1), { durability: 99 });
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
     const expected = { ...getExpectedModel(1) };
     expected.deposit[1] = {
-      ...expected.deposit[1],
+      ...defined(expected.deposit, 1),
       itemId: 0xff0002,
       count: 10,
       durability: 99,
       flags: [0x21, 0x00, 0x00, 0x00, 0x00, (99 >> 8) & 0xff, 99 & 0xff],
     };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected);
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected);
   });
 
   test('deposit goods round-trip (count = 999, durability = 0)', async () => {
-    const model = opened.slots[0].model;
-    model.deposit[3].count = 999;
-    model.deposit[3].itemId = 0xff0004;
+    const model = defined(opened.slots, 0).model;
+    Object.assign(defined(model.deposit, 3), { count: 999 });
+    Object.assign(defined(model.deposit, 3), { itemId: 0xff0004 });
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
     const expected = { ...getExpectedModel(1) };
     expected.deposit[3] = {
-      ...expected.deposit[3],
+      ...defined(expected.deposit, 3),
       itemId: 0xff0004,
       count: 999,
     };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected);
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected);
   });
 
   test('deposit durability=0 round-trips explicitly (not defaulted)', async () => {
-    const model = opened.slots[0].model;
-    model.deposit[0].durability = 0;
+    const model = defined(opened.slots, 0).model;
+    Object.assign(defined(model.deposit, 0), { durability: 0 });
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
-    expect(slots[0].model.deposit[0].durability).toBe(0);
+    expect(defined(defined(slots, 0).model.deposit, 0).durability).toBe(0);
   });
 
   test('deposit flags array round-trips (pad bytes + flag byte)', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     // Modify only the flag byte and pad bytes (flags[0..4]).
     // flags[5..6] are the durability bytes, tested separately via durability field.
-    model.deposit[0].flags = [0x25, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06];
+    Object.assign(defined(model.deposit, 0), { flags: [0x25, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06] });
     // Set durability to match flags[5..6] so the assertion is consistent
-    model.deposit[0].durability = (0x05 << 8) | 0x06;
+    Object.assign(defined(model.deposit, 0), { durability: (0x05 << 8) | 0x06 });
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
     const expected = { ...getExpectedModel(1) };
     expected.deposit[0] = {
-      ...expected.deposit[0],
+      ...defined(expected.deposit, 0),
       durability: (0x05 << 8) | 0x06,
       flags: [0x25, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06],
     };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected);
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected);
   });
 
   // -------------------------------------------------------------------
@@ -505,7 +506,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
   // -------------------------------------------------------------------
 
   test('adding a new deposit item round-trips', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     model.deposit.push({
       category: 'rings',
       itemId: 0x00ff0001,
@@ -517,8 +518,8 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
     });
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
-    expect(slots[0].model.deposit).toHaveLength(5); // factory has 4
-    const newDep = slots[0].model.deposit.find((d) => d.itemId === 0x00ff0001);
+    expect(defined(slots, 0).model.deposit).toHaveLength(5); // factory has 4
+    const newDep = defined(slots, 0).model.deposit.find((d) => d.itemId === 0x00ff0001);
     expect(newDep).toBeDefined();
     if (!newDep) throw new Error('expected new deposit item to be present');
     expect(newDep.count).toBe(1);
@@ -526,13 +527,13 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
   });
 
   test('deleting deposit items round-trips', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     // Keep only the first deposit item
-    model.deposit = [model.deposit[0]];
+    model.deposit = [defined(model.deposit, 0)];
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
-    expect(slots[0].model.deposit).toHaveLength(1);
-    expect(slots[0].model.deposit[0].itemId).toBe(0x00020001 + 1);
+    expect(defined(slots, 0).model.deposit).toHaveLength(1);
+    expect(defined(defined(slots, 0).model.deposit, 0).itemId).toBe(0x00020001 + 1);
   });
 
   // -------------------------------------------------------------------
@@ -540,43 +541,43 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
   // -------------------------------------------------------------------
 
   test('spell records round-trip (itemId, status, misc1, misc2)', async () => {
-    const model = opened.slots[0].model;
-    model.spells[0].itemId = 0x02000001;
-    model.spells[0].status = 1;
-    model.spells[0].misc1 = 5;
-    model.spells[0].misc2 = 99;
-    model.spells[1].status = 0;
+    const model = defined(opened.slots, 0).model;
+    Object.assign(defined(model.spells, 0), { itemId: 0x02000001 });
+    Object.assign(defined(model.spells, 0), { status: 1 });
+    Object.assign(defined(model.spells, 0), { misc1: 5 });
+    Object.assign(defined(model.spells, 0), { misc2: 99 });
+    Object.assign(defined(model.spells, 1), { status: 0 });
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
     const expected = { ...getExpectedModel(1) };
     expected.spells[0] = {
-      ...expected.spells[0],
+      ...defined(expected.spells, 0),
       itemId: 0x02000001,
       status: 1,
       misc1: 5,
       misc2: 99,
     };
-    expected.spells[1] = { ...expected.spells[1], status: 0 };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected);
+    expected.spells[1] = { ...defined(expected.spells, 1), status: 0 };
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected);
   });
 
   test('adding a new spell round-trips', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     model.spells.push({ itemId: 0x03000001, status: 3, misc1: 0, misc2: 0 });
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
-    const newSpell = slots[0].model.spells.find((s) => s.itemId === 0x03000001);
+    const newSpell = defined(slots, 0).model.spells.find((s) => s.itemId === 0x03000001);
     expect(newSpell).toBeDefined();
     if (!newSpell) throw new Error('expected new spell to be present');
     expect(newSpell.status).toBe(3);
   });
 
   test('removing a spell round-trips', async () => {
-    const model = opened.slots[0].model;
-    model.spells = [model.spells[0]];
+    const model = defined(opened.slots, 0).model;
+    model.spells = [defined(model.spells, 0)];
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
-    expect(slots[0].model.spells).toHaveLength(1);
+    expect(defined(slots, 0).model.spells).toHaveLength(1);
   });
 
   // -------------------------------------------------------------------
@@ -584,12 +585,12 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
   // -------------------------------------------------------------------
 
   test('negative hair color round-trips', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     model.hairR = -0.5;
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
     const expected = { ...getExpectedModel(1), hairR: -0.5 };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected, {
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected, {
       floatPrecision: 5,
     });
   });
@@ -599,21 +600,21 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
   // -------------------------------------------------------------------
 
   test('clearCount round-trip', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     model.clearCount = 255;
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
     const expected = { ...getExpectedModel(1), clearCount: 255 };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected);
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected);
   });
 
   test('clearCount = 0 round-trips', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     model.clearCount = 0;
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
     const expected = { ...getExpectedModel(1), clearCount: 0 };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected);
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected);
   });
 
   // -------------------------------------------------------------------
@@ -621,7 +622,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
   // -------------------------------------------------------------------
 
   test('all NPC flags set to false round-trip', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     model.sageFreke = { friendly: false, hostile: false, dead: false };
     model.thomas = { friendly: false, hostile: false, dead: false };
     model.boldwin = { friendly: false, hostile: false, dead: false };
@@ -633,7 +634,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
       thomas: { friendly: false, hostile: false, dead: false },
       boldwin: { friendly: false, hostile: false, dead: false },
     };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected);
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected);
   });
 
   // -------------------------------------------------------------------
@@ -647,7 +648,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
     expect(sfoBytes[0x570]).toBe(200);
     // openSave should also read it back from the SFO
     expect(readProfileNumber).toBe(200);
-    expect(slots[0].slot).toBe(1);
+    expect(defined(slots, 0).slot).toBe(1);
   });
 
   test('accountId change round-trips through SFO', async () => {
@@ -680,7 +681,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
     // The original bug (pre-b84344ac) caused accountId to be lost on save
     // because it was read from firstSlot.model.accountId (which could be
     // undefined), causing writeSfoAccountId to be silently skipped.
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     model.world = 9;
     model.vit = 99;
     model.name = 'Hero';
@@ -697,9 +698,9 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
     expect(accountId).toBe('aabbccdd11223344aabbccdd11223344');
 
     // Slot-level changes must also survive
-    expect(slots[0].model.world).toBe(9);
-    expect(slots[0].model.vit).toBe(99);
-    expect(slots[0].model.name).toBe('Hero');
+    expect(defined(slots, 0).model.world).toBe(9);
+    expect(defined(slots, 0).model.vit).toBe(99);
+    expect(defined(slots, 0).model.name).toBe('Hero');
   });
 
   test('slot model fields preserved when only SFO fields change', async () => {
@@ -718,12 +719,12 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
     expect(accountId).toBe(newAccountId);
 
     // All slot model fields must match the original factory values
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), getExpectedModel(1));
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), getExpectedModel(1));
   });
 
   test('combined SFO + slot model fields change simultaneously', async () => {
     // Change both SFO-level and slot-level fields at the same time.
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
     model.vit = 80;
     model.name = 'Combined';
     const newAccountId = 'aabbccdd112233445566778899001122';
@@ -739,8 +740,8 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
     expect(accountId).toBe(newAccountId);
 
     // Slot model changes must also survive
-    expect(slots[0].model.vit).toBe(80);
-    expect(slots[0].model.name).toBe('Combined');
+    expect(defined(slots, 0).model.vit).toBe(80);
+    expect(defined(slots, 0).model.name).toBe('Combined');
   });
 
   // -------------------------------------------------------------------
@@ -787,7 +788,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
   // -------------------------------------------------------------------
 
   test('full model: modify all field groups simultaneously', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
 
     // Modify every normal-range scalar field across all groups in a single
     // round-trip. Genuine edge cases (U32 boundaries, 0xFFFFFFFF clearing,
@@ -910,7 +911,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
       thomas: { friendly: false, hostile: true, dead: true },
       boldwin: { friendly: true, hostile: false, dead: true },
     };
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), expected, {
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), expected, {
       floatPrecision: 5,
     });
   });
@@ -920,7 +921,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
   // -------------------------------------------------------------------
 
   test('no-op re-save preserves all fields unchanged', async () => {
-    const model = /** @type {Record<string, any>} */ (opened.slots[0].model);
+    const model = /** @type {Record<string, any>} */ (defined(opened.slots, 0).model);
 
     // Tamper with ALL ro_ pointer fields — simulating a UI layer setting
     // bogus values. These must never reach disk: the writer only reads
@@ -955,10 +956,10 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
 
     // All UI-visible fields should match the original factory values
-    assertModelsMatch(extractComparableModel(slots[0].session.fullModel), getExpectedModel(1));
+    assertModelsMatch(extractComparableModel(defined(slots, 0).session.fullModel), getExpectedModel(1));
 
     // Equipment pointers on disk must match the ORIGINAL values (not tampered)
-    const fm = slots[0].session.fullModel;
+    const fm = defined(slots, 0).session.fullModel;
     const expected = getExpectedModel(1);
     expect(fm.leftHand1Ptr).toBe(expected.leftHand1Ptr);
     expect(fm.rightHand1Ptr).toBe(expected.rightHand1Ptr);
@@ -979,14 +980,14 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
     expect(fm.quickSlot5Ptr).toBe(expected.quickSlot5Ptr);
 
     // idx1/idx2 on disk must match the ORIGINAL values (not tampered 999)
-    expect(fm.weapons[0].idx1).toBe(0);
-    expect(fm.weapons[0].idx2).toBe(0);
-    expect(fm.weapons[1].idx1).toBe(1);
-    expect(fm.weapons[1].idx2).toBe(1);
-    expect(fm.armor[0].idx1).toBe(2);
-    expect(fm.rings[0].idx1).toBe(3);
-    expect(fm.goods[0].idx1).toBe(4);
-    expect(fm.goods[2].idx1).toBe(6);
+    expect(defined(fm.weapons, 0).idx1).toBe(0);
+    expect(defined(fm.weapons, 0).idx2).toBe(0);
+    expect(defined(fm.weapons, 1).idx1).toBe(1);
+    expect(defined(fm.weapons, 1).idx2).toBe(1);
+    expect(defined(fm.armor, 0).idx1).toBe(2);
+    expect(defined(fm.rings, 0).idx1).toBe(3);
+    expect(defined(fm.goods, 0).idx1).toBe(4);
+    expect(defined(fm.goods, 2).idx1).toBe(6);
   });
 
   // -------------------------------------------------------------------
@@ -994,7 +995,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
   // -------------------------------------------------------------------
 
   test('new weapon added + equipped gets idx1 = slot and correct pointer', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
 
     // Add a new weapon that is NOT in the original inventory (no _ref)
     const newWeaponId = 0x000271f0; // distinct from factory items
@@ -1011,7 +1012,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
     model.rightHand1 = newWeaponId;
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
-    const fm = slots[0].session.fullModel;
+    const fm = defined(slots, 0).session.fullModel;
 
     const newWeapon = fm.weapons.find((w) => w.itemId >>> 0 === newWeaponId >>> 0);
     expect(newWeapon).toBeDefined();
@@ -1029,7 +1030,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
   });
 
   test('new ring added + equipped gets idx1 = slot and correct pointer', async () => {
-    const model = opened.slots[0].model;
+    const model = defined(opened.slots, 0).model;
 
     const newRingId = 0x00020080;
     model.rings.push({
@@ -1044,7 +1045,7 @@ describe('round-trip: all fields (unencrypted, single slot)', () => {
     model.ring1 = newRingId;
 
     const { slots } = await writeAndReopen(opened.slots, opened.profileNumber);
-    const fm = slots[0].session.fullModel;
+    const fm = defined(slots, 0).session.fullModel;
 
     const newRing = fm.rings.find((r) => r.itemId >>> 0 === newRingId >>> 0);
     expect(newRing).toBeDefined();

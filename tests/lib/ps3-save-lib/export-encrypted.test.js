@@ -14,6 +14,7 @@ import {
   fromHex,
   toHex,
 } from '../../../js/lib/ps3-save-lib/index.js';
+import { defined } from '../../helpers.js';
 
 const SECURE_ID = fromHex('0123456789ABCDEFFEDCBA9876543210');
 
@@ -46,17 +47,17 @@ describe('PFD creation from scratch (createPfdForFiles)', () => {
     ];
     const pfd = createPfdForFiles(files, SECURE_ID);
 
-    expect(pfd.entries[0].fileName).toBe('PARAM.SFO');
-    expect(pfd.entries[0].fileSize).toBe(100n);
-    expect(pfd.entries[1].fileName).toBe('1USER.DAT');
-    expect(pfd.entries[1].fileSize).toBe(200n);
+    expect(defined(pfd.entries, 0).fileName).toBe('PARAM.SFO');
+    expect(defined(pfd.entries, 0).fileSize).toBe(100n);
+    expect(defined(pfd.entries, 1).fileName).toBe('1USER.DAT');
+    expect(defined(pfd.entries, 1).fileSize).toBe(200n);
   });
 
   test('each entry has 64-byte key and 4x20-byte hashes', () => {
     const pfd = createPfdForFiles([{ name: 'PARAM.SFO', size: 16 }], SECURE_ID);
-    expect(pfd.entries[0].key.length).toBe(64);
-    expect(pfd.entries[0].fileHashes.length).toBe(4);
-    expect(pfd.entries[0].fileHashes[0].length).toBe(20);
+    expect(defined(pfd.entries, 0).key.length).toBe(64);
+    expect(defined(pfd.entries, 0).fileHashes.length).toBe(4);
+    expect(defined(defined(pfd.entries, 0).fileHashes, 0).length).toBe(20);
   });
 
   test('hash table entries point to correct buckets', () => {
@@ -68,7 +69,7 @@ describe('PFD creation from scratch (createPfdForFiles)', () => {
 
     for (let i = 0; i < files.length; i++) {
       const bucket = Number(
-        calculateHashTableEntryIndex(files[i].name.toUpperCase(), pfd.numReserved),
+        calculateHashTableEntryIndex(defined(files, i).name.toUpperCase(), pfd.numReserved),
       );
       const entryIdx = Number(pfd.hashEntries[bucket]);
       expect(entryIdx).toBeLessThan(pfd.numUsed);
