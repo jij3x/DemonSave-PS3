@@ -69,6 +69,29 @@ import { readU64BE, writeU64BE } from './util/endian.js';
  */
 
 /**
+ * Read file hash slot `i` of an entry, throwing for corrupt entries.
+ *
+ * Single source of truth for the "entry must have its 4 file hashes"
+ * invariant: both entry serializers (entryData / writeEntryHashData) and
+ * both hash validators (validAllEntryHashes / validEntryHashForFile)
+ * route through here, so the on-disk bytes and the chain HMAC can never
+ * disagree about what a missing hash means.
+ *
+ * @param {PFDEntry} entry
+ * @param {number} i
+ * @returns {Uint8Array}
+ */
+function fileHashAt(entry, i) {
+  const h = entry.fileHashes[i];
+  if (h === undefined) {
+    throw new Error(
+      `PFD entry "${entry.fileName}" is missing file hash at index ${i} (corrupt entry)`,
+    );
+  }
+  return h;
+}
+
+/**
  * Serialize a PFDEntry to its full 0x110-byte on-disk representation.
  * @param {PFDEntry} entry
  * @returns {Uint8Array}
@@ -94,11 +117,7 @@ function entryData(entry) {
   // 4 × file_hashes: 80 bytes
   let off = 8 + 65 + 7 + 64;
   for (let i = 0; i < 4; i++) {
-    const h = entry.fileHashes[i];
-    if (!h) {
-      throw new Error(`PFD entry "${entry.fileName}" has fewer than 4 file hashes (corrupt entry)`);
-    }
-    buf.set(h, off);
+    buf.set(fileHashAt(entry, i), off);
     off += 20;
   }
   // padding_1: 40 bytes
@@ -141,11 +160,7 @@ function writeEntryHashData(entry, buf, off) {
   buf.set(entry.key, off);
   off += 64;
   for (let i = 0; i < 4; i++) {
-    const h = entry.fileHashes[i];
-    if (!h) {
-      throw new Error(`PFD entry "${entry.fileName}" has fewer than 4 file hashes (corrupt entry)`);
-    }
-    buf.set(h, off);
+    buf.set(fileHashAt(entry, i), off);
     off += 20;
   }
   buf.set(entry.padding1, off);
@@ -669,10 +684,9 @@ function getBottomHash(pfd) {
  * @returns {Uint8Array|null} 20-byte bucket chain hash, or null
  */
 function getBucketChainHash(entryIndex, pfd) {
-  const entry = pfd.entries[entryIndex];
-  if (!entry) {
-    throw new Error(`PFD entry index ${entryIndex} out of range (${pfd.entries.length} entries)`);
-  }
+  // Safe: the only caller (validDHKCID2) iterates i < pfd.entries.length,
+  // so the index is always in range.
+  const entry = /** @type {PFDEntry} */ (pfd.entries[entryIndex]);
   const tableIndex = calculateHashTableEntryIndex(entry.fileName, pfd.numReserved);
   const rawIndex = pfd.hashEntries[Number(tableIndex)];
   // A missing bucket head (corrupt table) is reported as "inconsistent"
@@ -736,12 +750,7 @@ function validAllEntryHashes(fileData, fix, pfd, skipSet = null, failures = null
     }
     forEachActiveHashIndex(entry, pfd, (i, key) => {
       const hash = hmacSha1(key, data, 0, data.length);
-      const expected = entry.fileHashes[i];
-      if (expected === undefined) {
-        throw new Error(
-          `PFD entry "${entry.fileName}" is missing file hash at index ${i} (corrupt entry)`,
-        );
-      }
+      const expected = fileHashAt(entry, i);
       if (!compareBytes(hash, expected)) {
         if (fix) {
           entry.fileHashes[i] = hash;
@@ -1180,12 +1189,7 @@ function validEntryHashForFile(fileData, entryOrName, pfd) {
   let valid = true;
   forEachActiveHashIndex(entry, pfd, (i, key) => {
     const hash = hmacSha1(key, fileData, 0, fileData.length);
-    const expected = entry.fileHashes[i];
-    if (expected === undefined) {
-      throw new Error(
-        `PFD entry "${entry.fileName}" is missing file hash at index ${i} (corrupt entry)`,
-      );
-    }
+    const expected = fileHashAt(entry, i);
     if (!compareBytes(hash, expected)) {
       valid = false;
       return false; // early exit

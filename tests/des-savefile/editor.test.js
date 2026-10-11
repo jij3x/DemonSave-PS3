@@ -674,6 +674,30 @@ describe('writer: deposit edge cases', () => {
     expect(buf[b]).toBe(0x33);
   });
 
+  test('deposit with an empty flags array falls back to the 0x21 flag byte', () => {
+    // Edge-input behavior delta from the noUncheckedIndexedAccess rollout:
+    // flags:[] used to coerce undefined to a 0x00 flag byte; a genuinely
+    // missing flags[0] now keeps the "occupied, default" 0x21 encoding.
+    // Valid saves never produce this shape (the reader always emits
+    // 7-element arrays) — this test pins the new synthesized-record value.
+    let buf = makeBlankSave();
+    const m = readSave(buf);
+    m.deposit = [
+      {
+        category: 'goods',
+        itemId: defined(ITEM_IDS, 2),
+        count: 1,
+        unknown1: 0,
+        sortOrder: 0,
+        flags: [],
+      },
+    ];
+    buf = writeSave(buf, m);
+    const b = O.DEPOSIT_BASE + 13;
+    expect(b < buf.length).toBe(true);
+    expect(buf[b]).toBe(0x21);
+  });
+
   test('deposit with null unknown1 uses ?? 0', () => {
     let buf = makeBlankSave();
     const m = readSave(buf);

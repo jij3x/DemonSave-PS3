@@ -908,7 +908,7 @@ describe('decryptFile with force=true', () => {
     // Corrupt entry shape: drop hash slots (normally always 4).
     const entry = defined(pfd.entries, 0);
     entry.fileHashes = [defined(entry.fileHashes, 0)];
-    expect(() => getParamPfdCombinedData(pfd)).toThrow(/fewer than 4 file hashes/);
+    expect(() => getParamPfdCombinedData(pfd)).toThrow(/missing file hash at index 1/);
   });
 });
 
