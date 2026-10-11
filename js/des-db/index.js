@@ -99,7 +99,8 @@ export function _buildCategory(category) {
   const keys = Object.keys(items);
 
   const ids = keys.map(parseHexKey);
-  const names = keys.map((k) => items[k].name);
+  // Safe: keys come from Object.keys(items), so every lookup is defined.
+  const names = keys.map((k) => /** @type {DbItem} */ (items[k]).name);
 
   // Game data is static, so the original imported objects are frozen in
   // place (see deepFreeze calls below) rather than cloned.
@@ -141,9 +142,14 @@ const deepFreeze = _deepFreeze;
 
 // Freeze all built category data in place.
 for (const cat of _categories) {
-  deepFreeze(_categoryData[cat].ids);
-  deepFreeze(_categoryData[cat].names);
-  deepFreeze(_categoryData[cat].itemsMap);
+  // Safe: _categoryData is populated for every category in _categories
+  // by the loop above.
+  const catData = /** @type {{ids: number[], names: string[], itemsMap: Record<string, DbItem>}} */ (
+    _categoryData[cat]
+  );
+  deepFreeze(catData.ids);
+  deepFreeze(catData.names);
+  deepFreeze(catData.itemsMap);
 }
 deepFreeze(_categoryData);
 
@@ -163,7 +169,8 @@ const _types = deepFreeze(relTypesData.types);
 const _allTypes = deepFreeze(
   Object.keys(_types).map((tid) => ({
     typeId: Number(tid),
-    name: _types[tid].name,
+    // Safe: tid comes from Object.keys(_types), so the lookup is defined.
+    name: /** @type {{name: string}} */ (_types[tid]).name,
   })),
 );
 
