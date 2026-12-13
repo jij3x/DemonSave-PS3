@@ -1,44 +1,11 @@
-# Editor / IDE
-.vscode/
-
-# OS files
-.DS_Store
-Thumbs.db
-
-# Dependencies
 node_modules/
-
-# Build output
+target/
 dist/
-build-output/
-
-# Tauri / Rust build artifacts
-src-tauri/target/
-src-tauri/gen/
-
-# temp
-tmp/
-
-# Test coverage
-coverage/
-
-# Mutation testing (Stryker)
-.stryker-tmp/
+/artifacts/
 reports/
-
-# Fuzzing artifacts (regenerable). The corpus is produced by
-# `npm run fuzz:corpus`; crash/timeout/oom inputs are libFuzzer outputs.
+playwright-report/
+src-tauri/gen/
+fuzz/artifacts/
 fuzz/corpus/
-fuzz/crashes/*
-!fuzz/crashes/.gitkeep
-fuzz/logs/
-crash-*
-timeout-*
-oom-*
-leak-*
-slow-unit-*
-
-# AI assistant working files
-.clinerules/
-.kilo/
-plans/
+.stryker-tmp/
+mutants.out*/

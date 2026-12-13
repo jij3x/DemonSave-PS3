@@ -1,0 +1,16 @@
+[package]
+name="demonsave-core"
+version="1.1.0"
+edition="2021"
+[dependencies]
+aes="0.8"
+sha1="0.10"
+hmac="0.12"
+hex="0.4"
+serde={version="1",features=["derive"]}
+serde_json={version="1",features=["preserve_order"]}
+zip={version="2",default-features=false,features=["deflate-flate2","flate2"]}
+flate2={version="1",features=["rust_backend"]}
+ts-rs={version="11",features=["serde-json-impl"]}
+[dev-dependencies]
+test-support={path="../test-support"}

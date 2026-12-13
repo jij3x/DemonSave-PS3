@@ -1,0 +1,9 @@
+[Desktop Entry]
+Categories=Utility;
+Comment=Demon's Souls (PS3) Save Editor
+Exec=demonsave-ps3-desktop
+StartupWMClass=demonsave-ps3-desktop
+Icon=demonsave-ps3-desktop
+Name=DemonSave PS3
+Terminal=false
+Type=Application
