@@ -23,8 +23,11 @@ pub(super) fn half(b: &[u8], p: usize) -> u32 {
 pub(super) fn name(b: &[u8]) -> String {
     String::from_utf16_lossy(
         &b[0xd5..0xf5]
-            .chunks_exact(2)
-            .map(|x| u16::from_le_bytes([x[0], x[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .copied()
+            .map(u16::from_le_bytes)
             .take_while(|&x| x != 0)
             .collect::<Vec<_>>(),
     )

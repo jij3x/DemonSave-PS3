@@ -20,7 +20,7 @@ pub fn cbc(iv: &[u8], bytes: &mut [u8], encrypt: bool) {
     let sys = hex::decode("D413B89663E1FE9F75143D3BB4565274").unwrap();
     let aes = Aes128::new_from_slice(&sys).unwrap();
     let mut prev = Block::clone_from_slice(&iv[..16]);
-    for chunk in bytes.chunks_exact_mut(16) {
+    for chunk in bytes.as_chunks_mut::<16>().0 {
         let block = Block::from_mut_slice(chunk);
         if encrypt {
             xor(block, &prev);
@@ -37,7 +37,7 @@ pub fn cbc(iv: &[u8], bytes: &mut [u8], encrypt: bool) {
 pub fn transform(key: &[u8; 16], bytes: &mut Vec<u8>, encrypt: bool) {
     bytes.resize(bytes.len().next_multiple_of(16), 0);
     let aes = Aes128::new(key.into());
-    for (i, b) in bytes.chunks_exact_mut(16).enumerate() {
+    for (i, b) in bytes.as_chunks_mut::<16>().0.iter_mut().enumerate() {
         let mut counter = Block::default();
         counter[..8].copy_from_slice(&(i as u64).to_be_bytes());
         aes.encrypt_block(&mut counter);

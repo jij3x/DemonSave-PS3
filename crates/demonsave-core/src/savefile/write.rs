@@ -15,7 +15,7 @@ fn short(b: &mut [u8], p: usize, x: u32) {
 fn write_name(b: &mut [u8], s: &str) -> Result<()> {
     validate_name(s)?;
     b[..32].fill(0);
-    for (chunk, c) in b.chunks_exact_mut(2).zip(s.encode_utf16()) {
+    for (chunk, c) in b.as_chunks_mut::<2>().0.iter_mut().zip(s.encode_utf16()) {
         chunk.copy_from_slice(&c.to_le_bytes())
     }
     Ok(())
@@ -86,7 +86,7 @@ impl Character {
             .iter()
             .any(|r| r.area == "storage" && (r.added || r.deleted));
         if repack {
-            for record in b[DEP..DEP + 20 * STORAGE_LIMIT].chunks_exact_mut(20) {
+            for record in b[DEP..DEP + 20 * STORAGE_LIMIT].as_chunks_mut::<20>().0 {
                 record.copy_from_slice(&[
                     0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0, 0, 255, 255, 255,
                     255,

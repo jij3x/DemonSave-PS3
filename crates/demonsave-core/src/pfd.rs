@@ -100,7 +100,7 @@ impl Directory {
         let mut b = data.to_vec();
         signature(&mut b, false);
         let mut entries = BTreeMap::new();
-        for e in b[base..base + used * ENTRY].chunks_exact(ENTRY) {
+        for e in b[base..base + used * ENTRY].as_chunks::<ENTRY>().0 {
             if entries
                 .insert(filename(e)?.to_ascii_uppercase(), e.to_vec())
                 .is_some()
