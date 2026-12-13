@@ -1,27 +1,15 @@
-#!/usr/bin/env node
-/**
- * tools/get-version.mjs
- *
- * Prints the app version from package.json (the single source of truth that
- * tools/gen-version.mjs syncs into tauri.conf.json / Cargo.toml). Used by
- * release.yml jobs so every job derives APP_VERSION the same way.
- *
- * Usage:
- *   node tools/get-version.mjs   # e.g. prints "1.1.0"
- *
- * @ts-check
- */
-
+// Check all published version numbers before staging a release.
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const version = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
-
-if (!version) {
-  console.error('tools/get-version.mjs: no version found in package.json');
-  process.exit(1);
+const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+const { version } = JSON.parse(read('package.json'));
+if (!version || JSON.parse(read('src-tauri/tauri.conf.json')).version !== version)
+  throw Error('Mismatch between npm and Tauri versions');
+for (const path of [
+  'src-tauri/Cargo.toml',
+  'crates/demonsave-core/Cargo.toml',
+  'crates/demonsave-wasm/Cargo.toml',
+]) {
+  if (read(path).match(/^version\s*=\s*"([^"]+)"/m)?.[1] !== version)
+    throw Error('Check the version in ' + path);
 }
-
-process.stdout.write(`${version}\n`);
+console.log(version);

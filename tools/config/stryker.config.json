@@ -1,0 +1,26 @@
+{
+  "testRunner": "vitest",
+  "vitest": { "configFile": "tools/config/vitest.config.ts" },
+  "coverageAnalysis": "perTest",
+  "concurrency": 2,
+  "mutate": [
+    "src/**/*.{ts,tsx}",
+    "!src/desktop/main.tsx",
+    "!src/backend/generated.ts",
+    "!src/web/**"
+  ],
+  "ignorePatterns": [
+    "artifacts",
+    "dist",
+    "target",
+    "reports",
+    "fuzz",
+    "src-tauri",
+    "crates",
+    "docs"
+  ],
+  "reporters": ["clear-text", "progress", "html", "json"],
+  "incrementalFile": "artifacts/mutation/frontend/.staging/incremental.json",
+  "htmlReporter": { "fileName": "artifacts/mutation/frontend/.staging/report/mutation.html" },
+  "jsonReporter": { "fileName": "artifacts/mutation/frontend/.staging/report/mutation.json" }
+}

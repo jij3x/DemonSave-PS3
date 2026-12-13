@@ -1,0 +1,9 @@
+{
+  "productName": "demonsave-ps3-desktop",
+  "bundle": {
+    "linux": {
+      "deb": { "desktopTemplate": "DemonSave.desktop" },
+      "rpm": { "desktopTemplate": "DemonSave.desktop" }
+    }
+  }
+}
